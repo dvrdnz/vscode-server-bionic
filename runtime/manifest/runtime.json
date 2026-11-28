@@ -2,13 +2,65 @@
   "schema_version": 1,
   "runtime": {
     "name": "node",
-    "version": null,
+    "version": "24.22.3",
     "architecture": "aarch64",
     "platform": "android-bionic",
     "artifact": null,
-    "sha256": null,
-    "status": "unpopulated"
+    "sha256": "fafd27f8eb01e56748bd3dda7a760f055b1ed55ceb438128f42ef8dfe8bf4763",
+    "status": "probe-verified-not-packaged",
+    "source": {
+      "type": "termux-package",
+      "repository": "https://packages-cf.termux.dev/apt/termux-main",
+      "suite": "stable/main",
+      "package": "nodejs-lts",
+      "package_version": "24.22.3",
+      "package_architecture": "aarch64",
+      "package_file": "pool/main/n/nodejs-lts/nodejs-lts_24.22.3_aarch64.deb",
+      "package_sha256": "80edcc73db025db0baa09be27e3d65a16e6f2a72ab925f1873a1b808ab857c28"
+    }
   },
-  "bundled_libraries": [],
-  "external_termux_dependencies": []
+  "bundled_libraries": [
+    {
+      "name": "libicudata.so.79.1",
+      "sha256": "2d400e6194396f33fef36e7e6f284b4b9cb70fbd87c027273415862bbb6bb2fe",
+      "status": "probe-verified-not-packaged"
+    },
+    {
+      "name": "libicui18n.so.79.1",
+      "sha256": "1fa0fa1585efd24270bb45acf6a21978c985c43cd240279df47ad869f636b0c7",
+      "status": "probe-verified-not-packaged"
+    },
+    {
+      "name": "libicuio.so.79.1",
+      "sha256": "4cd8e0c51f2c4c72af3799559b130ff47410644481e72e8ef7271ce45f1473cb",
+      "status": "probe-verified-not-packaged"
+    },
+    {
+      "name": "libicutest.so.79.1",
+      "sha256": "cf3e18d799532d4263dfb2a88d754503edd35ee0112154c5771d0c20f42689cf",
+      "status": "probe-verified-not-packaged"
+    },
+    {
+      "name": "libicutu.so.79.1",
+      "sha256": "fa636a61c9b2532376c5d9170ac3dee8a31fc4c56504c505718258aa6f3f222b",
+      "status": "probe-verified-not-packaged"
+    },
+    {
+      "name": "libicuuc.so.79.1",
+      "sha256": "95c9532a159c1e1736ed84d7c075aa6edc447a39c231465c2d3c68fe83f1b10e",
+      "status": "probe-verified-not-packaged"
+    }
+  ],
+  "external_termux_dependencies": [
+    {
+      "package": "libicu",
+      "version": "79.1",
+      "architecture": "aarch64",
+      "repository": "https://packages-cf.termux.dev/apt/termux-main",
+      "suite": "stable/main",
+      "package_file": "pool/main/libi/libicu/libicu_79.1_aarch64.deb",
+      "package_sha256": "83c980a010e957738e3567127801d66a1b9bd7e404a4fda98788048ee57d606c",
+      "status": "probe-verified-not-packaged"
+    }
+  ]
 }

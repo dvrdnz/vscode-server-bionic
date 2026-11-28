@@ -1,4 +1,47 @@
 {
   "schema_version": 1,
-  "dependencies": []
+  "dependencies": [
+    {
+      "name": "@parcel/watcher",
+      "version": "2.5.6",
+      "source_type": "git",
+      "repository": "https://github.com/parcel-bundler/watcher.git",
+      "commit": "8926bb8b281733bbfcaf69bb4e62ab7a1431c42a",
+      "patches": []
+    },
+    {
+      "name": "@vscode/native-watchdog",
+      "version": "1.4.6",
+      "source_type": "git",
+      "repository": "https://github.com/Microsoft/node-native-watchdog.git",
+      "commit": "b1ff0b9bca0f09442e425177ddf25ea8dcbde2de",
+      "patches": []
+    },
+    {
+      "name": "@vscode/sqlite3",
+      "version": "5.1.12-vscode",
+      "source_type": "git",
+      "repository": "https://github.com/microsoft/vscode-node-sqlite3.git",
+      "commit": "ca43a478fa975ca9c8be4980934eed46d57ef292",
+      "patches": []
+    },
+    {
+      "name": "@vscode/spdlog",
+      "version": "0.15.8",
+      "source_type": "git",
+      "repository": "https://github.com/microsoft/node-spdlog.git",
+      "commit": "69a60dd37851493bd73e34b8e92cedf73414c867",
+      "patches": []
+    },
+    {
+      "name": "node-pty",
+      "version": "1.2.0-beta.18",
+      "source_type": "npm",
+      "repository": "git://github.com/microsoft/node-pty.git",
+      "commit": null,
+      "tarball": "https://registry.npmjs.org/node-pty/-/node-pty-1.2.0-beta.18.tgz",
+      "integrity": "sha512-3Rej3788OnasAwoSmTZhlCeUraJ9CQldtL5b571b9+3Nv47+PaxA5VPIGOOs+16OYQePTrC1Lrs8a9/df5WPRg==",
+      "patches": []
+    }
+  ]
 }
