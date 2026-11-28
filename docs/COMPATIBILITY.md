@@ -1,0 +1,26 @@
+# Compatibility matrix
+
+This document records verified compatibility, not intended compatibility.
+
+| Dimension | Current evidence |
+|---|---|
+| Device OS | Android 16, Termux |
+| Architecture | AArch64 / arm64 |
+| Runtime | Node.js 24.22.3 Bionic build |
+| VS Code Server | 1.148.0 |
+| Server commit | `661626d0e72f97806550790a98fb87116c9db825` |
+| Remote-SSH | Connection and remote terminal verified |
+| Native addons | Five Bionic addons plus the `vsda` N-API adapter loaded and tested |
+
+The evidence above comes from a single test environment. It is not a claim
+of compatibility with every Android release, device, Termux package set, or
+VS Code Server commit.
+
+## Known limitations and open verification
+
+- File watching can hit inotify `ENOSPC` when opening a very large home
+  workspace. A smaller workspace was observed to receive live file updates.
+- Extension installation and extension execution have not been verified.
+- Debugging and language-server workflows have not been verified.
+- Restart persistence and long-duration stability have not been verified.
+- ICU 79 artifact provenance and hashes still need to be recorded.

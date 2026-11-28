@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "runtime": {
+    "name": "node",
+    "version": null,
+    "architecture": "aarch64",
+    "platform": "android-bionic",
+    "artifact": null,
+    "sha256": null,
+    "status": "unpopulated"
+  },
+  "bundled_libraries": [],
+  "external_termux_dependencies": []
+}
