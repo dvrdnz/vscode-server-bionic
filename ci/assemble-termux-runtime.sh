@@ -184,9 +184,9 @@ for a in addons:
         fields=[a['name'],a['source_ref'],a['artifact'],a['version'],'git',x['repository'],x['commit'],'','']
     else:
         fields=[a['name'],a['source_ref'],a['artifact'],a['version'],'npm','', '',x['tarball'],x['integrity']]
-    print('\t'.join(fields))
+    print('|'.join(fields))
 PY
-while IFS=$'\t' read -r name ref artifact version source_type repository commit tarball integrity; do
+while IFS='|' read -r name ref artifact version source_type repository commit tarball integrity; do
   source="$WORK/sources/$ref"
   if [[ "$source_type" == "git" ]]; then
     git clone --quiet --filter=blob:none --no-checkout "$repository" "$source"
@@ -194,6 +194,8 @@ while IFS=$'\t' read -r name ref artifact version source_type repository commit 
     git -C "$source" checkout --quiet --detach FETCH_HEAD
     [[ "$(git -C "$source" rev-parse HEAD)" == "$commit" ]] || fail "$name source commit mismatch"
   else
+    [[ -n "$tarball" && -n "$integrity" ]] ||
+      fail "$name: npm tarball/integrity missing after lock parsing"
     archive="$WORK/downloads/${name//\//_}.tgz"
     curl --fail --location --retry 3 --retry-all-errors "$tarball" --output "$archive"
     actual_integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | base64 -w0)"
