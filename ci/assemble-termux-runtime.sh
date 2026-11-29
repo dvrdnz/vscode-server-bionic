@@ -27,18 +27,19 @@ print("" if value is None else value)
 PY
 }
 
-need python3
 need realpath
 source "$ROOT/ci/build-path-guards.sh"
-TERMUX_IMAGE_REF="$(get_toolchain termux_container image)@$(get_toolchain termux_container digest)"
+source "$ROOT/ci/toolchain-lock.sh"
+TERMUX_IMAGE_REF="$(vscode_bionic_get_termux_image_ref "$TOOLCHAIN_LOCK")"
+RUST_STD_ANDROID_VERSION="$(vscode_bionic_get_rust_std_version "$TOOLCHAIN_LOCK")"
 vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
 mkdir -p "$TMPDIR"
 vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$WORK" "$STAGE" "$OUT"
 need pkg
 log 'Install Termux build dependencies'
 pkg update -y
-RUST_STD_ANDROID_VERSION="$(get_toolchain build_tools rust_std_aarch64_linux_android)"
 pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk
+need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys
 patches=json.load(open(sys.argv[1]))['patches']

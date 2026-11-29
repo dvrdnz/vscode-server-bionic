@@ -45,9 +45,13 @@ Python syntax checks, Node smoke-test syntax, shell syntax, patch tests,
 packaging fail-closed checks, build-path checks, pipeline-contract checks,
 Termux package-prefix checks, and workflow YAML parsing.
 
-The new Rust standard-library pin and container guard are being added to these
-contracts. They require a fresh execution of the corresponding tests after
-this change; their success must not be inferred from earlier test runs.
+After the bootstrap correction in the review workspace, the following were
+rerun successfully: shell syntax for the assembly, guards and CI tests; the
+Python-free lock-reader test (including duplicate, missing, escaped and nested
+field rejection); container-guard and build-path tests; pipeline-contract and
+packaging tests; all 8 Python unit tests; manifest validation; and workflow
+YAML parsing. These are repository-level checks, not a run inside the pinned
+Termux image.
 
 ## Not proven
 
@@ -65,12 +69,10 @@ this change; their success must not be inferred from earlier test runs.
 
 ## Open gates
 
-1. Run all local shell, container-guard, manifest, and packaging tests after
-   the current changes.
-2. Run the complete assembly inside the exact pinned Termux container.
-3. Review all six emitted addon hashes, promote them into the manifest, and
+1. Run the complete assembly inside the exact pinned Termux container.
+2. Review all six emitted addon hashes, promote them into the manifest, and
    rerun in release mode.
-4. Complete the CI package install/remove test and compare two independent
+3. Complete the CI package install/remove test and compare two independent
    builds byte-for-byte.
-5. Install the release package on Termux AArch64 and verify Remote-SSH while
+4. Install the release package on Termux AArch64 and verify Remote-SSH while
    confirming the existing `$HOME/.vscode-server` remains unchanged.

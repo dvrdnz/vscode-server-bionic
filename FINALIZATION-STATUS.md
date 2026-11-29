@@ -30,8 +30,14 @@ validation.
 - The assembly requires a Docker/Podman marker and an exact `TERMUX_IMAGE`
   reference matching the image digest in the lockfile. This check occurs
   before creating the build directory or invoking `pkg update` / `pkg install`.
+- The clean image's initial bootstrap does not include Python. The assembly
+  now reads the image, digest and Android Rust-std pin with a strict Bash-only
+  lock reader, performs container/path checks, and only then installs Python
+  with the rest of the build toolchain. Python's pinned version check remains.
 - A dedicated regression test covers missing container markers, missing image
   identity, and a mismatched image reference.
+- A separate regression test runs the early lock reader with Python absent and
+  rejects duplicate, missing, escaped and nested lock values.
 
 ## Still open
 

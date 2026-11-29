@@ -13,8 +13,14 @@ inside the pinned `termux/termux-docker:aarch64` image on an AArch64 GitHub
 runner. Before creating build directories or invoking the Termux package
 manager, it requires a Docker/Podman marker and an exact `TERMUX_IMAGE` value
 matching the image digest in `ci/toolchain.lock.json`. Direct execution on the
-Termux host is rejected. `.github/workflows/ci.yml` runs metadata/static gates
-and then this build.
+Termux host is rejected. The clean container bootstrap does not provide
+`python3`, so the image/digest and Android Rust-std package pin needed for the
+preflight are read from the lock file by a strict Bash-only parser. The
+container identity and build-path guards run before `pkg update`; only after
+those checks does the assembly install Python and the remaining build tools.
+Python's installed version is then checked against the lock file. The
+`.github/workflows/ci.yml` workflow runs metadata/static gates and then this
+build.
 
 The assembly stages are:
 

@@ -27,6 +27,33 @@ pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1
 [[ -n "$guard_line" && -n "$pkg_update_line" && "$guard_line" -lt "$pkg_update_line" ]] || {
   echo 'ERROR: container guard must run before pkg update' >&2; exit 1;
 }
+pkg_install_line="$(grep -nF 'pkg install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+python_need_line="$(grep -nF 'need python3' "$ASSEMBLY" | cut -d: -f1)"
+first_python_lock_read_line="$(grep -nF '="$(get_toolchain ' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+lock_parser_line="$(grep -nF 'source "$ROOT/ci/toolchain-lock.sh"' "$ASSEMBLY" | cut -d: -f1)"
+rust_std_lock_line="$(grep -nF 'RUST_STD_ANDROID_VERSION="$(vscode_bionic_get_rust_std_version "$TOOLCHAIN_LOCK")"' "$ASSEMBLY" | cut -d: -f1)"
+image_lock_line="$(grep -nF 'TERMUX_IMAGE_REF="$(vscode_bionic_get_termux_image_ref "$TOOLCHAIN_LOCK")"' "$ASSEMBLY" | cut -d: -f1)"
+[[ -n "$pkg_install_line" && -n "$python_need_line" && "$pkg_install_line" -lt "$python_need_line" ]] || {
+  echo 'ERROR: python3 must be installed before it is required' >&2; exit 1;
+}
+[[ -n "$first_python_lock_read_line" && "$pkg_install_line" -lt "$first_python_lock_read_line" ]] || {
+  echo 'ERROR: Python-backed lock reads must start only after Python installation' >&2; exit 1;
+}
+[[ -n "$lock_parser_line" && "$lock_parser_line" -lt "$guard_line" ]] || {
+  echo 'ERROR: shell-only lock parser must be loaded before container identity validation' >&2; exit 1;
+}
+[[ -n "$rust_std_lock_line" && "$rust_std_lock_line" -lt "$guard_line" ]] || {
+  echo 'ERROR: early Rust std pin must be read without Python before container validation' >&2; exit 1;
+}
+[[ -n "$image_lock_line" && "$image_lock_line" -lt "$guard_line" ]] || {
+  echo 'ERROR: exact image/digest must be read without Python before container validation' >&2; exit 1;
+}
+grep -Fq 'ci/toolchain-lock.sh' "$WORKFLOW" || {
+  echo 'ERROR: shell-only toolchain lock parser is not covered by CI syntax checks' >&2; exit 1;
+}
+grep -Fq 'bash tests/ci/check-toolchain-bootstrap.sh' "$WORKFLOW" || {
+  echo 'ERROR: Python-free bootstrap regression test is not executed by CI' >&2; exit 1;
+}
 grep -Fq 'ADDON_HASH_MODE="${ADDON_HASH_MODE:-auto}"' "$ASSEMBLY" || {
   echo 'ERROR: addon hash mode does not auto-select bootstrap/release' >&2; exit 1;
 }
