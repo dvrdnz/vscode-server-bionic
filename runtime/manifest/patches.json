@@ -10,7 +10,7 @@
       "result_sha256": "2f7412b46235c407fdce75bf64f8d72b9931d2d4a492e4b528b47dab0ddfa52b",
       "base_provenance": "verified_against_local_server_archive_extract",
       "target": "VS Code Server 1.148.0 (661626d0e72f97806550790a98fb87116c9db825)",
-      "sha256": "0423a7c9167fcebb0842e3a34f35609d4fbb902bb00b3fb0581bcd88c2fc1dc8",
+      "sha256": "98328e3785b37fe412e64399f769f8bd9edf66e408c541e298c0540b1950db44",
       "target_version": "1.148.0"
     },
     {
@@ -22,7 +22,7 @@
       "result_sha256": "b783ebf36f8ffeb90cc53aab285cf9f038eb662953904ee676e745217a625c6a",
       "base_provenance": "verified_against_local_server_archive_extract",
       "target": "VS Code Server 1.148.0 (661626d0e72f97806550790a98fb87116c9db825)",
-      "sha256": "a888aba8a16f9db6f86a665444995dac2d5fcd15382082c4fcdbc173be6181bd",
+      "sha256": "0a2374bc2ed985bb04014170c497afe359587bea861be413032c7625431c450f",
       "target_version": "1.148.0"
     }
   ]
