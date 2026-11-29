@@ -1,0 +1,412 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+WORK="${WORK_DIR:-/tmp/vscode-bionic-build}"
+STAGE="${STAGE_ROOT:-$WORK/stage}"
+OUT="${OUT_DIR:-/out}"
+TOOLCHAIN_LOCK="$ROOT/ci/toolchain.lock.json"
+TERMUX_SYSTEM_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+HOME="${HOME:-${TERMUX_SYSTEM_PREFIX%/usr}/home}"
+export HOME
+
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+log() { printf '\n==== %s ====\n' "$*"; }
+need() { command -v "$1" >/dev/null 2>&1 || fail "required command missing: $1"; }
+get_toolchain() {
+  python3 - "$TOOLCHAIN_LOCK" "$@" <<'PY'
+import json,sys
+value=json.load(open(sys.argv[1]))
+for key in sys.argv[2:]: value=value[key]
+print("" if value is None else value)
+PY
+}
+
+need pkg
+log 'Install Termux build dependencies'
+pkg update -y
+pkg install -y nodejs-lts libicu npm clang rust python cmake make binutils git curl tar gzip dpkg openssl pkg-config xz-utils coreutils findutils grep sed gawk
+export TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
+mkdir -p "$TMPDIR"
+SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
+import json,sys
+patches=json.load(open(sys.argv[1]))['patches']
+commits={p['target_commit'] for p in patches}
+if len(commits)!=1: raise SystemExit('patch manifest must pin exactly one VS Code commit')
+print(next(iter(commits)))
+PY
+)"
+SERVER_VERSION="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
+import json,sys
+versions={p['target_version'] for p in json.load(open(sys.argv[1]))['patches']}
+if len(versions)!=1: raise SystemExit('patch manifest must pin exactly one VS Code version')
+print(next(iter(versions)))
+PY
+)"
+SERVER_URL="https://update.code.visualstudio.com/commit:${SERVER_COMMIT}/server-linux-arm64/stable"
+SERVER_ARCHIVE_SHA_EXPECTED="$(get_toolchain server_archive sha256)"
+NODE_VERSION="$(get_toolchain termux_packages nodejs-lts)"
+ICU_VERSION="$(get_toolchain termux_packages libicu)"
+NPM_BOOTSTRAP_VERSION="$(get_toolchain termux_packages npm)"
+CLANG_VERSION="$(get_toolchain build_tools clang)"
+RUST_VERSION="$(get_toolchain build_tools rustc)"
+PYTHON_VERSION="$(get_toolchain build_tools python)"
+CMAKE_VERSION="$(get_toolchain build_tools cmake)"
+MAKE_VERSION="$(get_toolchain build_tools make)"
+NPM_CLI_COMMIT="$(get_toolchain npm_cli commit)"
+NPM_CLI_VERSION="$(get_toolchain npm_cli version)"
+NODE_GYP_VERSION="$(get_toolchain npm_cli node_gyp_version)"
+TERMUX_IMAGE_REF="$(get_toolchain termux_container image)@$(get_toolchain termux_container digest)"
+[[ "${TERMUX_IMAGE:-$TERMUX_IMAGE_REF}" == "$TERMUX_IMAGE_REF" ]] || fail 'Termux container image differs from ci/toolchain.lock.json'
+
+for c in curl sha256sum dpkg-deb git python3 tar openssl node npm cargo rustc clang clang++ make cmake readelf dpkg-query od awk base64; do need "$c"; done
+[[ "$(dpkg --print-architecture)" == aarch64 ]] || fail "Termux build container architecture must be aarch64"
+
+log 'Validate source manifests'
+python3 "$ROOT/tools/validate_manifests.py"
+
+log 'Check pinned Termux toolchain'
+[[ "$(node --version)" == "v$NODE_VERSION" ]] || fail "Node must be v$NODE_VERSION, got $(node --version)"
+[[ "$(npm --version)" == "$NPM_BOOTSTRAP_VERSION" ]] || fail "npm bootstrap must be $NPM_BOOTSTRAP_VERSION, got $(npm --version)"
+[[ "$(dpkg-query -W -f='${Version}' nodejs-lts)" == "$NODE_VERSION" ]] || fail 'nodejs-lts package version mismatch'
+[[ "$(dpkg-query -W -f='${Version}' libicu)" == "$ICU_VERSION" ]] || fail 'libicu package version mismatch'
+[[ "$(rustc --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "rustc must be $RUST_VERSION"
+[[ "$(cargo --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "cargo must be $RUST_VERSION"
+[[ "$(clang --version | awk 'NR==1 {print $3}')" == "$CLANG_VERSION" ]] || fail "clang must be $CLANG_VERSION"
+[[ "$(python3 --version | awk '{print $2}')" == "$PYTHON_VERSION" ]] || fail "Python must be $PYTHON_VERSION"
+[[ "$(cmake --version | awk 'NR==1 {print $3}')" == "$CMAKE_VERSION" ]] || fail "CMake must be $CMAKE_VERSION"
+[[ "$(make --version | awk 'NR==1 {print $3}')" == "$MAKE_VERSION" ]] || fail "GNU Make must be $MAKE_VERSION"
+
+rm -rf "$WORK" "$STAGE"
+mkdir -p "$WORK/downloads" "$WORK/toolchain" "$WORK/sources" \
+  "$STAGE/lib/vscode-server-bionic/runtime/bin" \
+  "$STAGE/lib/vscode-server-bionic/runtime/lib" \
+  "$STAGE/lib/vscode-server-bionic/server" "$OUT"
+PAYLOAD="$STAGE/lib/vscode-server-bionic"
+
+log 'Download and verify exact Node and ICU .deb inputs'
+python3 - "$ROOT/runtime/manifest/runtime.json" > "$WORK/runtime-packages.tsv" <<'PY'
+import json,sys
+m=json.load(open(sys.argv[1]))
+r=m['runtime']['source']
+print('\t'.join(['nodejs-lts',r['repository'],r['package_file'],r['package_version'],r['package_architecture'],r['package_sha256']]))
+for d in m['runtime_package_inputs']:
+    print('\t'.join([d['package'],d['repository'],d['package_file'],d['version'],d['architecture'],d['package_sha256']]))
+PY
+while IFS=$'\t' read -r package repository rel version architecture expected; do
+  file="$WORK/downloads/${package}.deb"
+  curl --fail --location --retry 3 --retry-all-errors "$repository/$rel" --output "$file"
+  actual="$(sha256sum "$file" | awk '{print $1}')"
+  [[ "$actual" == "$expected" ]] || fail "$package package hash mismatch: expected $expected got $actual"
+  actual_name="$(dpkg-deb -f "$file" Package)"
+  actual_version="$(dpkg-deb -f "$file" Version)"
+  actual_arch="$(dpkg-deb -f "$file" Architecture)"
+  [[ "$actual_name" == "$package" && "$actual_version" == "$version" && "$actual_arch" == "$architecture" ]] || fail "$package .deb metadata mismatch: $actual_name $actual_version $actual_arch"
+  dpkg-deb --extract "$file" "$WORK/toolchain"
+done < "$WORK/runtime-packages.tsv"
+
+TERMUX_PREFIX="$TERMUX_SYSTEM_PREFIX"
+NODE="$TERMUX_PREFIX/bin/node"
+[[ -x "$NODE" ]] || fail 'Termux nodejs-lts package did not install node'
+[[ -f "$TERMUX_PREFIX/include/node/config.gypi" ]] || fail 'Node headers/config.gypi missing'
+export PATH="$TERMUX_PREFIX/bin:$PATH"
+export LD_LIBRARY_PATH="$TERMUX_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+EXPECTED_NODE_SHA="$(python3 - "$ROOT/runtime/manifest/runtime.json" <<'PY'
+import json,sys
+print(json.load(open(sys.argv[1]))['runtime']['sha256'])
+PY
+)"
+ACTUAL_NODE_SHA="$(sha256sum "$NODE" | awk '{print $1}')"
+[[ "$ACTUAL_NODE_SHA" == "$EXPECTED_NODE_SHA" ]] || fail "installed Node binary hash mismatch: expected $EXPECTED_NODE_SHA got $ACTUAL_NODE_SHA"
+
+log 'Configure deterministic build environment'
+export TZ=UTC LC_ALL=C.UTF-8 LANG=C.UTF-8 ZERO_AR_DATE=1
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1795910400}"
+export CC=clang CXX=clang++ npm_config_arch=arm64
+export npm_config_nodedir="$TERMUX_PREFIX"
+export NODE_OPTIONS="--require=$ROOT/runtime/platform-linux-quiet.cjs"
+export npm_config_python="$(command -v python3)"
+export npm_config_build_from_source=true
+export CARGO_HOME="$WORK/cargo-home"
+export CARGO_TARGET_DIR="$WORK/cargo-target"
+mkdir -p "$CARGO_HOME" "$CARGO_TARGET_DIR"
+
+log 'Fetch npm CLI v11.20.0 with its locked node-gyp 12.4.0'
+NPM_CLI="$WORK/npm-cli"
+NPM_CLI_REPOSITORY="$(get_toolchain npm_cli repository)"
+git clone --quiet --filter=blob:none --no-checkout "$NPM_CLI_REPOSITORY" "$NPM_CLI"
+git -C "$NPM_CLI" fetch --quiet --depth 1 origin "$NPM_CLI_COMMIT"
+git -C "$NPM_CLI" checkout --quiet --detach FETCH_HEAD
+[[ "$(git -C "$NPM_CLI" rev-parse HEAD)" == "$NPM_CLI_COMMIT" ]] || fail 'npm CLI source commit mismatch'
+(cd "$NPM_CLI" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+NPM11="$NPM_CLI/bin/npm-cli.js"
+NODE_GYP="$NPM_CLI/node_modules/node-gyp/bin/node-gyp.js"
+[[ "$(node "$NPM11" --version)" == "$NPM_CLI_VERSION" ]] || fail "pinned npm CLI must be $NPM_CLI_VERSION"
+[[ "$(node "$NODE_GYP" --version)" == "v$NODE_GYP_VERSION" ]] || fail "pinned node-gyp must be $NODE_GYP_VERSION"
+
+log 'Download and verify official VS Code Server archive'
+curl --fail --location --retry 3 --retry-all-errors "$SERVER_URL" --output "$WORK/downloads/vscode-server-linux-arm64.tar.gz"
+SERVER_ARCHIVE_SHA_ACTUAL="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64.tar.gz" | awk '{print $1}')"
+if [[ -n "$SERVER_ARCHIVE_SHA_EXPECTED" && "$SERVER_ARCHIVE_SHA_ACTUAL" != "$SERVER_ARCHIVE_SHA_EXPECTED" ]]; then
+  fail "official VS Code Server archive SHA-256 mismatch: expected $SERVER_ARCHIVE_SHA_EXPECTED got $SERVER_ARCHIVE_SHA_ACTUAL"
+fi
+python3 "$ROOT/ci/extract-server.py" "$WORK/downloads/vscode-server-linux-arm64.tar.gz" "$WORK/server-extracted"
+python3 - "$WORK/server-extracted" "$PAYLOAD/server" "$SERVER_COMMIT" "$SERVER_VERSION" <<'PY'
+import json,pathlib,shutil,sys
+source=pathlib.Path(sys.argv[1]); dest=pathlib.Path(sys.argv[2]); commit=sys.argv[3]; version=sys.argv[4]
+products=list(source.rglob('product.json'))
+matching=[]
+for candidate in products:
+    product=json.loads(candidate.read_text())
+    if product.get('commit') == commit and product.get('version') == version:
+        matching.append(candidate)
+if len(matching)!=1: raise SystemExit(f'expected exactly one product.json for {version}/{commit}, found {len(matching)}')
+server=matching[0].parent
+if dest.exists(): shutil.rmtree(dest)
+shutil.copytree(server,dest,symlinks=True)
+print(f'SERVER_ARCHIVE_OK version={version} commit={commit}')
+PY
+
+log 'Apply exact-byte VS Code patches'
+python3 "$ROOT/ci/apply-patches.py" "$PAYLOAD/server"
+
+log 'Build the five upstream native addons'
+python3 - "$ROOT" <<'PY' > "$WORK/addons.tsv"
+import json,pathlib,sys
+root=pathlib.Path(sys.argv[1])
+lock=json.loads((root/'dependencies/upstream.lock.json').read_text())
+locked={x['name']:x for x in lock['dependencies']}
+addons=json.loads((root/'runtime/manifest/addons.json').read_text())['addons']
+for a in addons:
+    if a['source_type']=='project': continue
+    x=locked[a['source_ref']]
+    if x['source_type']=='git':
+        fields=[a['name'],a['source_ref'],a['artifact'],a['version'],'git',x['repository'],x['commit'],'','']
+    else:
+        fields=[a['name'],a['source_ref'],a['artifact'],a['version'],'npm','', '',x['tarball'],x['integrity']]
+    print('\t'.join(fields))
+PY
+while IFS=$'\t' read -r name ref artifact version source_type repository commit tarball integrity; do
+  source="$WORK/sources/$ref"
+  if [[ "$source_type" == "git" ]]; then
+    git clone --quiet --filter=blob:none --no-checkout "$repository" "$source"
+    git -C "$source" fetch --quiet --depth 1 origin "$commit"
+    git -C "$source" checkout --quiet --detach FETCH_HEAD
+    [[ "$(git -C "$source" rev-parse HEAD)" == "$commit" ]] || fail "$name source commit mismatch"
+  else
+    archive="$WORK/downloads/${name//\//_}.tgz"
+    curl --fail --location --retry 3 --retry-all-errors "$tarball" --output "$archive"
+    actual_integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | base64 -w0)"
+    [[ "$actual_integrity" == "$integrity" ]] || fail "$name npm SRI mismatch"
+    mkdir -p "$source"
+    tar -xzf "$archive" --strip-components=1 -C "$source"
+  fi
+
+  python3 - "$source/package.json" "$name" "$version" <<'PY'
+import json,sys
+p=json.load(open(sys.argv[1]))
+if p.get('name') != sys.argv[2] or p.get('version') != sys.argv[3]:
+    raise SystemExit(f"source package identity mismatch: expected {sys.argv[2]}@{sys.argv[3]}, got {p.get('name')}@{p.get('version')}")
+PY
+
+  target_package="$PAYLOAD/server/node_modules/$name"
+  [[ -f "$target_package/package.json" ]] || fail "$name is absent from the pinned VS Code Server archive"
+  python3 - "$target_package/package.json" "$name" "$version" <<'PY'
+import json,sys
+p=json.load(open(sys.argv[1]))
+if p.get('name') != sys.argv[2] or p.get('version') != sys.argv[3]:
+    raise SystemExit(f"server addon identity mismatch: expected {sys.argv[2]}@{sys.argv[3]}, got {p.get('name')}@{p.get('version')}")
+PY
+
+  # Runtime JS dependencies already come from the exact official server archive.
+  # Only the header-only N-API build dependency is installed in source workspace.
+  if [[ "$name" != "@vscode/native-watchdog" ]]; then
+    api_version="$(get_toolchain node_addon_api "$name" version)"
+    api_spec="$(get_toolchain node_addon_api "$name" package_spec)"
+    api_tarball="$(get_toolchain node_addon_api "$name" tarball)"
+    api_integrity="$(get_toolchain node_addon_api "$name" integrity)"
+    declared="$(python3 - "$source/package.json" <<'PY'
+import json,sys
+p=json.load(open(sys.argv[1]))
+print(p.get('dependencies',{}).get('node-addon-api',p.get('devDependencies',{}).get('node-addon-api','')))
+PY
+)"
+    [[ "$declared" == "$api_spec" ]] || fail "$name node-addon-api dependency changed: expected $api_spec got $declared"
+    api_archive="$WORK/downloads/node-addon-api-${api_version}.tgz"
+    if [[ ! -f "$api_archive" ]]; then
+      curl --fail --location --retry 3 --retry-all-errors "$api_tarball" --output "$api_archive"
+      actual_api_integrity="sha512-$(openssl dgst -sha512 -binary "$api_archive" | base64 -w0)"
+      [[ "$actual_api_integrity" == "$api_integrity" ]] || fail "node-addon-api $api_version SRI mismatch"
+    fi
+    api_dir="$source/node_modules/node-addon-api"
+    mkdir -p "$api_dir"
+    tar -xzf "$api_archive" --strip-components=1 -C "$api_dir"
+    [[ "$(node -p "require('$api_dir/package.json').version")" == "$api_version" ]] || fail "$name node-addon-api version mismatch"
+  fi
+
+  [[ -f "$source/binding.gyp" ]] || fail "$name source has no binding.gyp"
+  (cd "$source" && node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
+  filename="${artifact##*/}"
+  built="$source/build/Release/$filename"
+  [[ -f "$built" ]] || fail "$name did not produce $built"
+  target="$PAYLOAD/server/$artifact"
+  mkdir -p "$(dirname "$target")"
+  install -m 0755 "$built" "$target"
+  printf 'ADDON_BUILT %s %s\n' "$name" "$(sha256sum "$target" | awk '{print $1}')"
+done < "$WORK/addons.tsv"
+
+log 'Build Rust vsda N-API adapter'
+VSDA_ROOT="$ROOT/native/vsda-rs"
+[[ -f "$VSDA_ROOT/Cargo.lock" ]] || fail 'vsda Cargo.lock missing'
+python3 - "$VSDA_ROOT/Cargo.toml" "$PAYLOAD/server/node_modules/vsda/package.json" <<'PY'
+import json,pathlib,re,sys
+cargo=pathlib.Path(sys.argv[1]).read_text()
+package=json.load(open(sys.argv[2]))
+if not re.search(r'^name\s*=\s*"vsda"$',cargo,re.M) or not re.search(r'^version\s*=\s*"1\.4\.4"$',cargo,re.M):
+    raise SystemExit('vsda Cargo package identity/version mismatch')
+if package.get('name')!='vsda' or package.get('version')!='1.4.4':
+    raise SystemExit(f"VS Code server vsda package identity mismatch: {package.get('name')}@{package.get('version')}")
+PY
+cargo test --locked --manifest-path "$VSDA_ROOT/Cargo.toml"
+cargo test --locked --features napi --manifest-path "$VSDA_ROOT/Cargo.toml"
+cargo build --locked --release --features napi --manifest-path "$VSDA_ROOT/Cargo.toml"
+VSDA_TARGET="$CARGO_TARGET_DIR/release/vsda.node"
+install -d "$PAYLOAD/server/node_modules/vsda/build/Release"
+install -m 0755 "$CARGO_TARGET_DIR/release/libvsda.so" "$VSDA_TARGET"
+install -m 0755 "$VSDA_TARGET" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
+VSDA_ADDON="$VSDA_TARGET" VSDA_NATIVE_ORIGINAL=skip CARGO_TARGET_DIR="$CARGO_TARGET_DIR" node "$ROOT/native/vsda-re/interop-test.js"
+
+log 'Stage the exact Bionic runtime'
+install -m 0755 "$NODE" "$PAYLOAD/runtime/bin/node"
+python3 - "$ROOT/runtime/manifest/runtime.json" "$WORK/toolchain" "$PAYLOAD/runtime/lib" <<'PY'
+import json,pathlib,shutil,sys
+manifest=json.loads(pathlib.Path(sys.argv[1]).read_text())
+root=pathlib.Path(sys.argv[2]); out=pathlib.Path(sys.argv[3]); prefix=root/'data/data/com.termux/files/usr'
+for item in manifest['bundled_libraries']:
+    matches=list(prefix.rglob(item['name']))
+    if len(matches)!=1: raise SystemExit(f"expected exactly one {item['name']}, found {len(matches)}")
+    shutil.copy2(matches[0],out/item['name'])
+PY
+install -m 0644 "$ROOT/runtime/platform-linux-quiet.cjs" "$PAYLOAD/runtime/platform-linux-quiet.cjs"
+rm -f "$PAYLOAD/server/node"
+ln -s ../runtime/bin/node "$PAYLOAD/server/node"
+
+log 'Ensure parcel watcher resolves the locally built Bionic module'
+for libc_variant in glibc musl; do
+  optional_package="$PAYLOAD/server/node_modules/@parcel/watcher-linux-arm64-$libc_variant"
+  if [[ -e "$optional_package" ]]; then
+    rm -rf "$optional_package"
+    printf 'REMOVED_INCOMPATIBLE_PARCEL_PREBUILD %s\n' "$libc_variant"
+  fi
+done
+
+log 'Run addon smoke tests with the staged Node and ICU libraries'
+(cd "$PAYLOAD/server" && \
+  LD_LIBRARY_PATH="$PAYLOAD/runtime/lib:$TERMUX_PREFIX/lib" \
+  NODE_OPTIONS="--require=$PAYLOAD/runtime/platform-linux-quiet.cjs" \
+  "$PAYLOAD/runtime/bin/node" "$ROOT/ci/smoke-addons.cjs")
+
+log 'Inspect every ELF in the complete staged runtime for glibc dependencies'
+find "$PAYLOAD" -type f -print0 | while IFS= read -r -d '' elf; do
+  magic="$(od -An -tx1 -N4 "$elf" | tr -d ' \n')"
+  [[ "$magic" == "7f454c46" ]] || continue
+  header="$(readelf -h "$elf")"
+  grep -q 'Class:.*ELF64' <<<"$header" || fail "non-ELF64 binary found in runtime: $elf"
+  grep -q 'Machine:.*AArch64' <<<"$header" || fail "non-AArch64 binary found in runtime: $elf"
+  interpreter="$(readelf -l "$elf" 2>/dev/null | sed -n 's/.*Requesting program interpreter: \[\(.*\)\].*/\1/p')"
+  if [[ -n "$interpreter" && "$interpreter" != "/system/bin/linker64" ]]; then fail "non-Bionic ELF interpreter ($interpreter) found in $elf"; fi
+  if readelf --version-info "$elf" 2>/dev/null | grep -q 'GLIBC_'; then fail "glibc symbol version found in $elf"; fi
+  if readelf -d "$elf" 2>/dev/null | grep -E 'libc\.so\.6|libstdc\+\+\.so\.6|ld-linux' >/dev/null; then fail "glibc dependency found in $elf"; fi
+  printf 'ELF_OK %s\n' "$elf"
+done
+
+log 'Build the actual installable Termux .deb'
+ALLOW_UNPINNED_PROJECT_ADDON_SHA256=1 PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
+
+log 'Install, verify and remove the generated .deb in Termux'
+PACKAGE_FILE="$(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print -quit)"
+[[ -n "$PACKAGE_FILE" ]] || fail 'dpkg-deb did not produce an installable package'
+mkdir -p "$HOME/.vscode-server"
+PRESERVE_SENTINEL="$HOME/.vscode-server/.vscode-server-bionic-preserve-$$"
+printf 'preserve-existing-user-state\n' > "$PRESERVE_SENTINEL"
+unset NODE_OPTIONS
+
+dpkg -i "$PACKAGE_FILE"
+[[ -f "$PRESERVE_SENTINEL" ]] || fail 'package installation modified existing ~/.vscode-server state'
+INSTALLED_NODE="$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$SERVER_COMMIT/node"
+[[ -x "$INSTALLED_NODE" ]] || fail 'installed Remote-SSH Node launcher missing'
+[[ "$("$INSTALLED_NODE" --version)" == "v$NODE_VERSION" ]] || fail 'installed package Node version mismatch'
+[[ "$("$INSTALLED_NODE" -p 'process.platform')" == "linux" ]] || fail 'installed package platform shim failed'
+dpkg -r vscode-server-bionic
+[[ ! -e "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$SERVER_COMMIT" ]] || fail 'package removal left the packaged server tree behind'
+[[ ! -e "$TERMUX_PREFIX/bin/code-server-bionic" ]] || fail 'package removal left the command wrapper behind'
+[[ -f "$PRESERVE_SENTINEL" ]] || fail 'package removal modified existing ~/.vscode-server state'
+rm -f "$PRESERVE_SENTINEL"
+
+log 'Write deterministic build provenance'
+PACKAGE_FILE="$(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print -quit)"
+[[ -n "$PACKAGE_FILE" ]] || fail 'dpkg-deb did not produce an installable package'
+SERVER_ARCHIVE_SHA256="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64.tar.gz" | awk '{print $1}')"
+PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
+SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+{
+  printf 'source_commit=%s\n' "$SOURCE_COMMIT"
+  printf 'source_date_epoch=%s\n' "$SOURCE_DATE_EPOCH"
+  printf 'server_version=%s\n' "$SERVER_VERSION"
+  printf 'server_commit=%s\n' "$SERVER_COMMIT"
+  printf 'server_archive_sha256=%s\n' "$SERVER_ARCHIVE_SHA256"
+  printf 'server_archive_sha256_status=%s\n' "$(get_toolchain server_archive sha256_status)"
+  printf 'termux_image=%s\n' "$TERMUX_IMAGE_REF"
+  printf 'node_version=%s\n' "$NODE_VERSION"
+  printf 'node_sha256=%s\n' "$EXPECTED_NODE_SHA"
+  printf 'icu_version=%s\n' "$ICU_VERSION"
+  printf 'npm_bootstrap_version=%s\n' "$NPM_BOOTSTRAP_VERSION"
+  printf 'npm_cli_version=%s\n' "$NPM_CLI_VERSION"
+  printf 'npm_cli_commit=%s\n' "$NPM_CLI_COMMIT"
+  printf 'node_gyp_version=%s\n' "$NODE_GYP_VERSION"
+  printf 'clang_version=%s\n' "$CLANG_VERSION"
+  printf 'rustc_version=%s\n' "$RUST_VERSION"
+  printf 'cargo_version=%s\n' "$(cargo --version | awk '{print $2}')"
+  printf 'dpkg_deb_version=%s\n' "$(dpkg-deb --version | awk 'NR==1 {print $(NF-1)}')"
+  printf 'git_version=%s\n' "$(git --version | awk '{print $3}')"
+  printf 'curl_version=%s\n' "$(curl --version | awk 'NR==1 {print $2}')"
+  printf 'python_version=%s\n' "$PYTHON_VERSION"
+  printf 'cmake_version=%s\n' "$CMAKE_VERSION"
+  printf 'make_version=%s\n' "$MAKE_VERSION"
+  printf 'package_file=%s\n' "$(basename "$PACKAGE_FILE")"
+  printf 'package_sha256=%s\n' "$PACKAGE_SHA256"
+  printf 'upstream_lock_sha256=%s\n' "$(sha256sum "$ROOT/dependencies/upstream.lock.json" | awk '{print $1}')"
+  printf 'runtime_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/runtime.json" | awk '{print $1}')"
+  printf 'addons_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/addons.json" | awk '{print $1}')"
+  printf 'patches_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/patches.json" | awk '{print $1}')"
+  printf 'toolchain_lock_sha256=%s\n' "$(sha256sum "$TOOLCHAIN_LOCK" | awk '{print $1}')"
+  printf '\n[runtime_libraries]\n'
+  python3 - "$ROOT/runtime/manifest/runtime.json" "$PAYLOAD/runtime/lib" <<'PY'
+import hashlib,json,pathlib,sys
+manifest=json.load(open(sys.argv[1]))
+root=pathlib.Path(sys.argv[2])
+for item in manifest['bundled_libraries']:
+    p=root/item['name']
+    print(f"{item['name']}={hashlib.sha256(p.read_bytes()).hexdigest()}")
+PY
+  printf '\n[native_modules]\n'
+  python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/server" <<'PY'
+import hashlib,json,pathlib,sys
+manifest=json.load(open(sys.argv[1]))
+root=pathlib.Path(sys.argv[2])
+for addon in manifest['addons']:
+    p=root/addon['artifact']
+    print(f"{addon['name']}={hashlib.sha256(p.read_bytes()).hexdigest()}")
+PY
+  printf '\n[upstream_source_pins]\n'
+  python3 - "$ROOT/dependencies/upstream.lock.json" <<'PY'
+import json,sys
+lock=json.load(open(sys.argv[1]))
+for dep in lock['dependencies']:
+    pin=dep.get('commit') or dep.get('integrity')
+    print(f"{dep['name']}={pin}")
+PY
+} > "$OUT/build-info.txt"
+
+log 'Final artifact inventory'
+sha256sum "$PACKAGE_FILE" "$OUT/build-info.txt"

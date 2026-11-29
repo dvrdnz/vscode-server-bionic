@@ -1,0 +1,121 @@
+name: Termux AArch64 build and validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate manifests
+        run: python3 tools/validate_manifests.py
+      - name: Run patch application tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Check Python syntax
+        run: python3 -m py_compile ci/apply-patches.py ci/extract-server.py tools/validate_manifests.py
+      - name: Check Node smoke-test syntax
+        run: node --check ci/smoke-addons.cjs
+      - name: Check shell syntax
+        run: bash -n ci/assemble-termux-runtime.sh packaging/build-deb.sh tools/check-termux-deb-prefix.sh tests/packaging/check-build-deb-fails-closed.sh tests/packaging/check-termux-prefix-layout.sh
+      - name: Check Termux maintainer script syntax
+        run: sh -n packaging/termux/code-server-bionic packaging/termux/server-node packaging/termux/postinst packaging/termux/prerm packaging/termux/postrm
+      - name: Check package fail-closed behavior
+        run: bash tests/packaging/check-build-deb-fails-closed.sh
+      - name: Check Termux package prefix layout
+        run: bash tests/packaging/check-termux-prefix-layout.sh
+
+  build-deb:
+    needs: validate
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Prepare independent Termux work directories
+        run: |
+          mkdir -p "${RUNNER_TEMP}/vscode-bionic-out/build-1" "${RUNNER_TEMP}/vscode-bionic-out/build-2" "${RUNNER_TEMP}/vscode-bionic-out/release"
+          chmod 0777 "${RUNNER_TEMP}/vscode-bionic-out/build-1" "${RUNNER_TEMP}/vscode-bionic-out/build-2"
+      - name: Build once in a clean pinned Termux container
+        env:
+          TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          docker run --rm --platform linux/arm64 \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --volume "${RUNNER_TEMP}/vscode-bionic-out/build-1:/data/data/com.termux/files/usr/tmp/work" \
+            --env SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            --env TERMUX_IMAGE="$TERMUX_IMAGE" \
+            "$TERMUX_IMAGE" \
+            bash -lc '
+              set -Eeuo pipefail
+              TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
+              rm -rf "$TERMUX_WORK/source"
+              mkdir -p "$TERMUX_WORK/source" "$TERMUX_WORK/out"
+              cp -a /workspace/. "$TERMUX_WORK/source/"
+              WORK_DIR="$TERMUX_WORK/build" \
+                STAGE_ROOT="$TERMUX_WORK/build/stage" \
+                OUT_DIR="$TERMUX_WORK/out" \
+                bash "$TERMUX_WORK/source/ci/assemble-termux-runtime.sh"
+            '
+      - name: Build independently a second time in a fresh container
+        env:
+          TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          docker run --rm --platform linux/arm64 \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --volume "${RUNNER_TEMP}/vscode-bionic-out/build-2:/data/data/com.termux/files/usr/tmp/work" \
+            --env SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            --env TERMUX_IMAGE="$TERMUX_IMAGE" \
+            "$TERMUX_IMAGE" \
+            bash -lc '
+              set -Eeuo pipefail
+              TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
+              rm -rf "$TERMUX_WORK/source"
+              mkdir -p "$TERMUX_WORK/source" "$TERMUX_WORK/out"
+              cp -a /workspace/. "$TERMUX_WORK/source/"
+              WORK_DIR="$TERMUX_WORK/build" \
+                STAGE_ROOT="$TERMUX_WORK/build/stage" \
+                OUT_DIR="$TERMUX_WORK/out" \
+                bash "$TERMUX_WORK/source/ci/assemble-termux-runtime.sh"
+            '
+      - name: Require bit-for-bit identical Debian packages and provenance
+        run: |
+          first_dir="${RUNNER_TEMP}/vscode-bionic-out/build-1/out"
+          second_dir="${RUNNER_TEMP}/vscode-bionic-out/build-2/out"
+          mapfile -t first < <(find "$first_dir" -maxdepth 1 -name '*.deb' -type f)
+          mapfile -t second < <(find "$second_dir" -maxdepth 1 -name '*.deb' -type f)
+          test "${#first[@]}" -eq 1
+          test "${#second[@]}" -eq 1
+          cmp --silent "${first[0]}" "${second[0]}"
+          cmp --silent "$first_dir/build-info.txt" "$second_dir/build-info.txt"
+          cp "${first[0]}" "${RUNNER_TEMP}/vscode-bionic-out/release/"
+          cp "${first[0]}.sha256" "${RUNNER_TEMP}/vscode-bionic-out/release/"
+          cp "$first_dir/build-info.txt" "${RUNNER_TEMP}/vscode-bionic-out/release/"
+          sidecar="$(basename "${first[0]}").sha256"
+          (cd "${RUNNER_TEMP}/vscode-bionic-out/release" && sha256sum -c "$sidecar")
+          dpkg-deb --info "${RUNNER_TEMP}/vscode-bionic-out/release/$(basename "${first[0]}")"
+      - name: Upload reproducible installable Termux package
+        uses: actions/upload-artifact@v7
+        with:
+          name: vscode-server-bionic-aarch64-deb
+          path: |
+            ${{ runner.temp }}/vscode-bionic-out/release/*.deb
+            ${{ runner.temp }}/vscode-bionic-out/release/*.sha256
+            ${{ runner.temp }}/vscode-bionic-out/release/build-info.txt
+          if-no-files-found: error
+          retention-days: 30

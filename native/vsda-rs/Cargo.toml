@@ -1,0 +1,28 @@
+[package]
+name = "vsda"
+version = "1.4.4"
+edition = "2021"
+rust-version = "1.88"
+description = "Rekonstruktion des vsda-Handshake-Protokolls (VS Code Remote-Agent-Handshake)"
+license = "MIT"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+napi = ["dep:napi", "dep:napi-derive"]
+
+[dependencies]
+base64 = "0.21"
+rand = "0.8"
+sha2 = "0.10"
+napi = { version = "=3.16.3", default-features = false, features = ["napi8"], optional = true }
+napi-derive = { version = "=3.7.1", optional = true }
+
+[build-dependencies]
+napi-build = "=2.7.0"
+
+[[bin]]
+name = "vsda-cli"
+path = "src/bin/vsda_cli.rs"

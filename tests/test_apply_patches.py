@@ -1,0 +1,110 @@
+import hashlib
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+MODULE_PATH = Path(__file__).parents[1] / "tools" / "apply_patches.py"
+spec = importlib.util.spec_from_file_location("apply_patches", MODULE_PATH)
+apply_patches = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(apply_patches)
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class ApplyPatchesTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.server = self.root / "server"
+        self.patch_dir = self.root / "dependencies" / "patches"
+        self.server.mkdir()
+        self.patch_dir.mkdir(parents=True)
+        (self.root / "runtime" / "manifest").mkdir(parents=True)
+        self.source = b'prefix "DEBUG","NODE_OPTIONS","VSCODE_NODE_OPTIONS" suffix'
+        self.result = b'prefix "DEBUG","VSCODE_NODE_OPTIONS" suffix'
+        (self.server / "product.json").write_text(json.dumps({"version": "1.2.3", "commit": "abc123"}))
+        (self.server / "bundle.js").write_bytes(self.source)
+        descriptor = {
+            "schema_version": 1,
+            "id": "test-patch",
+            "target": {"product": "VS Code Server", "version": "1.2.3", "commit": "abc123"},
+            "target_file": "bundle.js",
+            "operation": "exact_byte_replacement",
+            "base_provenance": "test_fixture",
+            "expected_source_sha256": digest(self.source),
+            "expected_result_sha256": digest(self.result),
+            "expected_occurrences": 1,
+            "find": '"DEBUG","NODE_OPTIONS","VSCODE_NODE_OPTIONS"',
+            "replace": '"DEBUG","VSCODE_NODE_OPTIONS"',
+        }
+        descriptor_bytes = json.dumps(descriptor).encode()
+        (self.patch_dir / "test.json").write_bytes(descriptor_bytes)
+        manifest = {"patches": [{"id": "test-patch", "file": "dependencies/patches/test.json", "sha256": digest(descriptor_bytes)}]}
+        self.manifest = self.root / "runtime" / "manifest" / "patches.json"
+        self.manifest.write_text(json.dumps(manifest))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def plan(self):
+        return apply_patches.load_patch_plan(self.manifest, self.patch_dir, self.root)
+
+    def test_exact_replacement_and_hash(self):
+        outputs = apply_patches.build_outputs(self.server, self.plan())
+        self.assertEqual(outputs[Path("bundle.js")], self.result)
+
+    def test_occurrence_mismatch_fails(self):
+        altered = self.source + self.source
+        (self.server / "bundle.js").write_bytes(altered)
+        descriptor_path = self.patch_dir / "test.json"
+        descriptor = json.loads(descriptor_path.read_text())
+        descriptor["expected_source_sha256"] = digest(altered)
+        descriptor_bytes = json.dumps(descriptor).encode()
+        descriptor_path.write_bytes(descriptor_bytes)
+        self.manifest.write_text(json.dumps({"patches": [{"id": "test-patch", "file": "dependencies/patches/test.json", "sha256": digest(descriptor_bytes)}]}))
+        with self.assertRaisesRegex(apply_patches.PatchError, "occurrence mismatch"):
+            apply_patches.build_outputs(self.server, self.plan())
+
+    def test_wrong_commit_fails(self):
+        (self.server / "product.json").write_text(json.dumps({"version": "1.2.3", "commit": "wrong"}))
+        with self.assertRaisesRegex(apply_patches.PatchError, "identity mismatch"):
+            apply_patches.verify_server_identity(self.server, self.plan())
+
+    def test_already_patched_is_idempotent(self):
+        (self.server / "bundle.js").write_bytes(self.result)
+        outputs = apply_patches.build_outputs(self.server, self.plan())
+        self.assertEqual(outputs[Path("bundle.js")], self.result)
+
+    def test_staging_refuses_existing_destination(self):
+        staging = self.root / "out"
+        staging.mkdir()
+        with self.assertRaisesRegex(apply_patches.PatchError, "already exists"):
+            apply_patches.stage_atomically(staging, {Path("bundle.js"): self.result})
+
+    def test_staging_does_not_modify_source(self):
+        before = (self.server / "bundle.js").read_bytes()
+        outputs = apply_patches.build_outputs(self.server, self.plan())
+        staging = self.root / "stage"
+        apply_patches.stage_atomically(staging, outputs)
+        self.assertEqual((self.server / "bundle.js").read_bytes(), before)
+        self.assertEqual((staging / "bundle.js").read_bytes(), self.result)
+
+    def test_path_traversal_rejected(self):
+        with self.assertRaisesRegex(apply_patches.PatchError, "safe relative path"):
+            apply_patches.safe_relative_path("../outside", "test")
+
+    def test_symlink_target_rejected(self):
+        outside = self.root / "outside.js"
+        outside.write_bytes(self.source)
+        (self.server / "bundle.js").unlink()
+        (self.server / "bundle.js").symlink_to(outside)
+        with self.assertRaisesRegex(apply_patches.PatchError, "symlink component"):
+            apply_patches.build_outputs(self.server, self.plan())
+
+
+if __name__ == "__main__":
+    unittest.main()

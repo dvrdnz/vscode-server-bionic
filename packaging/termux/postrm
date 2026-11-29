@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+# No user state is owned by this package; do not remove ~/.vscode-server.
+exit 0

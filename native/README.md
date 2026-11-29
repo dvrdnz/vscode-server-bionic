@@ -1,8 +1,13 @@
 # Native components
 
-Project-maintained native adapters belong here. Third-party upstream source
-trees do not.
+The runtime contains five upstream native addons and the project-owned Rust
+`vsda` Node-API adapter. Exact upstream revisions and the five existing upstream
+addon output hashes are listed in `dependencies/upstream.lock.json` and
+`runtime/manifest/addons.json`. The Rust `vsda` output hash is pending its first
+Termux CI build and is recorded in build provenance before it is promoted into
+the manifest.
 
-The `vsda` Bionic N-API adapter is project-maintained and will be added from
-its verified source tree in a separately reviewed change. Its Rust core and
-N-API boundary must retain the documented compatibility and interop tests.
+`vsda-rs/` is the Rust implementation and N-API boundary. `vsda-re/` contains
+only the reference assets and interop harness required by CI. The Rust crate is
+built with its committed lockfile and `cargo --locked`; no device-side build is
+needed after installation.

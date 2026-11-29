@@ -1,4 +1,29 @@
 {
   "schema_version": 1,
-  "patches": []
+  "patches": [
+    {
+      "id": "server-main-node-options",
+      "file": "dependencies/patches/server-main-node-options.patch.json",
+      "target_commit": "661626d0e72f97806550790a98fb87116c9db825",
+      "target_file": "out/server-main.js",
+      "base_sha256": "9cedb64565f572df37d6efeb9dcb34ea040475347cb73b203c691019b4fa1c0d",
+      "result_sha256": "2f7412b46235c407fdce75bf64f8d72b9931d2d4a492e4b528b47dab0ddfa52b",
+      "base_provenance": "verified_against_local_server_archive_extract",
+      "target": "VS Code Server 1.148.0 (661626d0e72f97806550790a98fb87116c9db825)",
+      "sha256": "0423a7c9167fcebb0842e3a34f35609d4fbb902bb00b3fb0581bcd88c2fc1dc8",
+      "target_version": "1.148.0"
+    },
+    {
+      "id": "extension-host-node-options",
+      "file": "dependencies/patches/extension-host-node-options.patch.json",
+      "target_commit": "661626d0e72f97806550790a98fb87116c9db825",
+      "target_file": "out/vs/workbench/api/node/extensionHostProcess.js",
+      "base_sha256": "c65e7b6752dc666772be5ef860b67be5dc3b926f297aed748e83849064ec639d",
+      "result_sha256": "b783ebf36f8ffeb90cc53aab285cf9f038eb662953904ee676e745217a625c6a",
+      "base_provenance": "verified_against_local_server_archive_extract",
+      "target": "VS Code Server 1.148.0 (661626d0e72f97806550790a98fb87116c9db825)",
+      "sha256": "a888aba8a16f9db6f86a665444995dac2d5fcd15382082c4fcdbc173be6181bd",
+      "target_version": "1.148.0"
+    }
+  ]
 }

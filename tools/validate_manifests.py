@@ -18,6 +18,7 @@ FILES = (
     "runtime/manifest/runtime.json",
     "runtime/manifest/addons.json",
     "runtime/manifest/patches.json",
+    "ci/toolchain.lock.json",
 )
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -183,6 +184,11 @@ def validate_runtime(document: dict) -> None:
         source.get("package_sha256"), "runtime.json.source.package_sha256"
     )
 
+    shim = require_object(document.get("platform_shim"), "runtime.json.platform_shim")
+    validate_relative_path(shim.get("artifact"), "runtime.json.platform_shim.artifact")
+    validate_sha256(shim.get("sha256"), "runtime.json.platform_shim.sha256")
+    require_string(shim.get("purpose"), "runtime.json.platform_shim.purpose")
+
     for index, raw in enumerate(
         require_list(document, "bundled_libraries", "runtime.json")
     ):
@@ -194,9 +200,9 @@ def validate_runtime(document: dict) -> None:
         validate_sha256(library.get("sha256"), f"{label}.sha256")
 
     for index, raw in enumerate(
-        require_list(document, "external_termux_dependencies", "runtime.json")
+        require_list(document, "runtime_package_inputs", "runtime.json")
     ):
-        label = f"runtime.json.external_termux_dependencies[{index}]"
+        label = f"runtime.json.runtime_package_inputs[{index}]"
         dependency = require_object(raw, label)
 
         for field in (
@@ -211,6 +217,11 @@ def validate_runtime(document: dict) -> None:
         validate_sha256(
             dependency.get("package_sha256"), f"{label}.package_sha256"
         )
+
+    for index, raw in enumerate(
+        require_list(document, "external_termux_dependencies", "runtime.json")
+    ):
+        require_string(raw, f"runtime.json.external_termux_dependencies[{index}]")
 
 
 def validate_addons(document: dict, lock: dict) -> None:
@@ -232,14 +243,18 @@ def validate_addons(document: dict, lock: dict) -> None:
         validate_relative_path(
             addon.get("artifact"), f"{label}.artifact"
         )
-        validate_sha256(addon.get("sha256"), f"{label}.sha256")
 
         require_string(addon.get("artifact_kind"), f"{label}.artifact_kind")
-        require_string(addon.get("status"), f"{label}.status")
+        status = require_string(addon.get("status"), f"{label}.status")
 
         source_type = require_string(
             addon.get("source_type"), f"{label}.source_type"
         )
+        if addon.get("sha256") is None:
+            if source_type != "project" or status != "output-hash-pending-first-CI-build":
+                fail(f"{label}.sha256: only the explicitly pending project addon may omit its output hash")
+        else:
+            validate_sha256(addon.get("sha256"), f"{label}.sha256")
 
         if source_type in ("git", "npm"):
             source_ref = require_string(
@@ -274,6 +289,8 @@ def validate_addons(document: dict, lock: dict) -> None:
 
 
 def validate_patches(document: dict) -> None:
+    target_commits = set()
+    target_versions = set()
     for index, raw in enumerate(
         require_list(document, "patches", "patches.json")
     ):
@@ -285,7 +302,67 @@ def validate_patches(document: dict) -> None:
 
         validate_relative_path(patch.get("file"), f"{label}.file")
         validate_sha256(patch.get("sha256"), f"{label}.sha256")
+        commit = require_string(patch.get("target_commit"), f"{label}.target_commit")
+        if not COMMIT_RE.fullmatch(commit):
+            fail(f"{label}.target_commit: invalid full Git SHA")
+        version = require_string(patch.get("target_version"), f"{label}.target_version")
+        target_commits.add(commit)
+        target_versions.add(version)
+        validate_relative_path(patch.get("target_file"), f"{label}.target_file")
+        validate_sha256(patch.get("base_sha256"), f"{label}.base_sha256")
+        validate_sha256(patch.get("result_sha256"), f"{label}.result_sha256")
+        require_string(patch.get("base_provenance"), f"{label}.base_provenance")
 
+    if len(target_commits) != 1 or len(target_versions) != 1:
+        fail("patches.json: all patches must target exactly one server commit and version")
+
+
+def validate_toolchain(document: dict) -> None:
+    container = require_object(document.get("termux_container"), "toolchain.lock.json.termux_container")
+    require_string(container.get("image"), "toolchain.lock.json.termux_container.image")
+    digest = require_string(container.get("digest"), "toolchain.lock.json.termux_container.digest")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        fail("toolchain.lock.json.termux_container.digest: invalid pinned image digest")
+    workflow = ROOT / ".github/workflows/ci.yml"
+    if not workflow.is_file() or f"{container['image']}@{digest}" not in workflow.read_text():
+        fail("ci.yml Termux container reference differs from toolchain.lock.json")
+
+    for section in ("termux_packages", "build_tools"):
+        values = require_object(document.get(section), f"toolchain.lock.json.{section}")
+        if not values:
+            fail(f"toolchain.lock.json.{section}: must not be empty")
+        for name, version in values.items():
+            require_string(name, f"toolchain.lock.json.{section} key")
+            require_string(version, f"toolchain.lock.json.{section}.{name}")
+
+    npm = require_object(document.get("npm_cli"), "toolchain.lock.json.npm_cli")
+    repository = require_string(npm.get("repository"), "toolchain.lock.json.npm_cli.repository")
+    if urlparse(repository).scheme != "https":
+        fail("toolchain.lock.json.npm_cli.repository: HTTPS required")
+    commit = require_string(npm.get("commit"), "toolchain.lock.json.npm_cli.commit")
+    if not COMMIT_RE.fullmatch(commit):
+        fail("toolchain.lock.json.npm_cli.commit: invalid full Git SHA")
+    for field in ("version", "node_gyp_version"):
+        require_string(npm.get(field), f"toolchain.lock.json.npm_cli.{field}")
+
+    server_archive = require_object(document.get("server_archive"), "toolchain.lock.json.server_archive")
+    archive_status = require_string(server_archive.get("sha256_status"), "toolchain.lock.json.server_archive.sha256_status")
+    if server_archive.get("sha256") is None:
+        if archive_status != "pending-first-CI-download":
+            fail("toolchain.lock.json.server_archive.sha256: missing digest must be explicitly pending")
+    else:
+        validate_sha256(server_archive.get("sha256"), "toolchain.lock.json.server_archive.sha256")
+        if archive_status != "pinned":
+            fail("toolchain.lock.json.server_archive.sha256_status: digest must be marked pinned")
+
+    addon_api = require_object(document.get("node_addon_api"), "toolchain.lock.json.node_addon_api")
+    for addon_name, raw in addon_api.items():
+        entry = require_object(raw, f"toolchain.lock.json.node_addon_api.{addon_name}")
+        for field in ("version", "tarball", "package_spec"):
+            require_string(entry.get(field), f"toolchain.lock.json.node_addon_api.{addon_name}.{field}")
+        if urlparse(entry["tarball"]).scheme != "https":
+            fail(f"toolchain.lock.json.node_addon_api.{addon_name}.tarball: HTTPS required")
+        validate_integrity(entry.get("integrity"), f"toolchain.lock.json.node_addon_api.{addon_name}.integrity")
 
 def validate() -> None:
     documents = {
@@ -298,6 +375,15 @@ def validate() -> None:
     validate_runtime(documents["runtime/manifest/runtime.json"])
     validate_addons(documents["runtime/manifest/addons.json"], lock)
     validate_patches(documents["runtime/manifest/patches.json"])
+    validate_toolchain(documents["ci/toolchain.lock.json"])
+
+    runtime_doc = documents["runtime/manifest/runtime.json"]
+    toolchain = documents["ci/toolchain.lock.json"]
+    if runtime_doc["runtime"]["version"] != toolchain["termux_packages"]["nodejs-lts"]:
+        fail("runtime Node version differs from the pinned Termux nodejs-lts package")
+    for item in runtime_doc["runtime_package_inputs"]:
+        if item["package"] in toolchain["termux_packages"] and item["version"] != toolchain["termux_packages"][item["package"]]:
+            fail(f"runtime package input version differs from toolchain lock: {item['package']}")
 
     print(f"Validated {len(FILES)} JSON manifests.")
     print("Git commits and npm SHA-512 integrity metadata: valid.")

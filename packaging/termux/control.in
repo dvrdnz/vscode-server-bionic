@@ -1,0 +1,11 @@
+Package: vscode-server-bionic
+Version: @VERSION@
+Architecture: aarch64
+Depends: libc++, openssl, c-ares, libsqlite, zlib
+Maintainer: vscode-server-bionic maintainers
+Section: editors
+Priority: optional
+Description: VS Code Remote-SSH Server runtime for Termux/Bionic AArch64
+ A prebuilt Android/Termux runtime and compatibility layer for the pinned
+ Visual Studio Code Remote-SSH Server. This package does not replace the
+ user's existing ~/.vscode-server installation.

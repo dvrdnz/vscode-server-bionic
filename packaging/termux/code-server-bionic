@@ -1,0 +1,9 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+ROOT="$PREFIX/lib/vscode-server-bionic"
+COMMIT="@SERVER_COMMIT@"
+SERVERROOT="$ROOT/.vscode-server/bin/$COMMIT"
+[ -x "$SERVERROOT/node" ] || { echo "code-server-bionic: Bionic Node launcher missing; reinstall package" >&2; exit 127; }
+[ -f "$SERVERROOT/out/server-main.js" ] || { echo "code-server-bionic: server payload missing; reinstall package" >&2; exit 127; }
+exec "$SERVERROOT/node" "$SERVERROOT/out/server-main.js" "$@"

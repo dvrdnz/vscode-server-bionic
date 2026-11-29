@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+# Package removal deliberately leaves all user data untouched.
+exit 0

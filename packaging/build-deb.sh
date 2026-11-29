@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+readarray -t SERVER_ID < <(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
+import json,sys
+patches=json.load(open(sys.argv[1]))['patches']
+commits={p['target_commit'] for p in patches}
+versions={p['target_version'] for p in patches}
+if len(commits)!=1 or len(versions)!=1: raise SystemExit('patch manifest must pin one server commit and version')
+print(next(iter(versions)))
+print(next(iter(commits)))
+PY
+)
+SERVER_VERSION="${SERVER_ID[0]}"
+COMMIT="${SERVER_ID[1]}"
+NODE_VERSION="$(python3 - "$ROOT/runtime/manifest/runtime.json" <<'PY'
+import json,sys
+print(json.load(open(sys.argv[1]))['runtime']['version'])
+PY
+)"
+VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1}"
+STAGE="${STAGE_ROOT:-}"
+OUT="${OUT_DIR:-$ROOT/dist}"
+
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+[[ "$VERSION" =~ ^[0-9][A-Za-z0-9.+:~_-]*$ ]] || fail 'PACKAGE_VERSION must be set to a valid Debian version.'
+[[ "$VERSION" == "$SERVER_VERSION"-* ]] || fail "PACKAGE_VERSION must start with the pinned VS Code version $SERVER_VERSION-"
+[[ -n "$STAGE" && -d "$STAGE" ]] || fail 'STAGE_ROOT must point to an assembled package root.'
+command -v dpkg-deb >/dev/null 2>&1 || fail 'dpkg-deb is required in the build container.'
+command -v sha256sum >/dev/null 2>&1 || fail 'sha256sum is required.'
+
+python3 "$ROOT/tools/validate_manifests.py"
+
+PAYLOAD="$STAGE/lib/vscode-server-bionic"
+[[ -x "$PAYLOAD/runtime/bin/node" ]] || fail 'Missing runtime/bin/node in staged payload.'
+[[ -f "$PAYLOAD/server/out/server-main.js" ]] || fail 'Missing server/out/server-main.js in staged payload.'
+[[ -f "$PAYLOAD/server/product.json" ]] || fail 'Missing server/product.json; cannot verify server identity.'
+[[ -L "$PAYLOAD/server/node" && "$(readlink "$PAYLOAD/server/node")" == "../runtime/bin/node" ]] || fail 'Staged server/node must point to the bundled Bionic Node runtime.'
+[[ -f "$PAYLOAD/runtime/platform-linux-quiet.cjs" ]] || fail 'Missing Linux platform compatibility shim.'
+
+python3 - "$ROOT" "$PAYLOAD" <<'PY'
+import hashlib, json, os, pathlib, sys
+root, payload = map(pathlib.Path, sys.argv[1:])
+
+def sha(path):
+    h=hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda:f.read(1024*1024), b''): h.update(chunk)
+    return h.hexdigest()
+
+runtime_doc=json.loads((root/'runtime/manifest/runtime.json').read_text())
+runtime=runtime_doc['runtime']
+shim=runtime_doc['platform_shim']
+shim_path=payload/shim['artifact']
+if not shim_path.is_file() or sha(shim_path) != shim['sha256']:
+    raise SystemExit('Platform shim missing or SHA-256 mismatch')
+node=payload/'runtime/bin/node'
+actual=sha(node)
+if actual != runtime['sha256']:
+    raise SystemExit(f'Node SHA-256 mismatch: expected {runtime["sha256"]}, got {actual}')
+
+for library in runtime_doc['bundled_libraries']:
+    path=payload/'runtime/lib'/library['name']
+    if not path.is_file(): raise SystemExit(f'Missing bundled runtime library: {path}')
+    actual=sha(path)
+    if actual != library['sha256']:
+        raise SystemExit(f'Runtime library SHA-256 mismatch: {library["name"]}: expected {library["sha256"]}, got {actual}')
+
+addons=json.loads((root/'runtime/manifest/addons.json').read_text())['addons']
+server=payload/'server'
+for addon in addons:
+    path=server/addon['artifact']
+    if not path.is_file(): raise SystemExit(f'Missing addon: {addon["name"]}: {path}')
+    actual=sha(path)
+    expected_hash=addon.get('sha256')
+    if expected_hash is None:
+        if addon['source_type'] != 'project' or addon['name'] != 'vsda' or os.environ.get('ALLOW_UNPINNED_PROJECT_ADDON_SHA256') != '1':
+            raise SystemExit(f'Unpinned addon output hash is not permitted: {addon["name"]}')
+        print(f'BOOTSTRAP_HASH_PENDING {addon["name"]} {actual}')
+    elif actual != expected_hash:
+        raise SystemExit(f'Addon SHA-256 mismatch: {addon["name"]}: expected {expected_hash}, got {actual}')
+
+patches=json.loads((root/'runtime/manifest/patches.json').read_text())['patches']
+for patch in patches:
+    descriptor=root/patch['file']
+    if sha(descriptor) != patch['sha256']:
+        raise SystemExit(f'Patch descriptor SHA-256 mismatch: {patch["id"]}')
+    detail=json.loads(descriptor.read_text())
+    target=server/detail['target_file']
+    if not target.is_file(): raise SystemExit(f'Missing patched server file: {target}')
+    actual=sha(target)
+    expected=detail['expected_result_sha256']
+    if actual != expected:
+        raise SystemExit(f'Patched server file SHA-256 mismatch: {patch["id"]}: expected {expected}, got {actual}')
+
+control_template=(root/'packaging/termux/control.in').read_text()
+control_depends=next((line.split(':',1)[1].strip() for line in control_template.splitlines() if line.startswith('Depends:')), '')
+expected_depends=', '.join(json.loads((root/'runtime/manifest/runtime.json').read_text())['external_termux_dependencies'])
+if control_depends != expected_depends:
+    raise SystemExit(f'Package Depends mismatch: expected {expected_depends!r}, got {control_depends!r}')
+
+product=json.loads((server/'product.json').read_text())
+patches_doc=json.loads((root/'runtime/manifest/patches.json').read_text())['patches']
+expected_commits={p['target_commit'] for p in patches_doc}
+expected_versions={p['target_version'] for p in patches_doc}
+if len(expected_commits)!=1 or len(expected_versions)!=1:
+    raise SystemExit('patch manifest must pin exactly one server commit and version')
+expected_commit=next(iter(expected_commits))
+expected_version=next(iter(expected_versions))
+if product.get('commit') != expected_commit or product.get('version') != expected_version:
+    raise SystemExit(f'VS Code Server identity mismatch: expected {expected_version}/{expected_commit}, got {product.get("version")!r}/{product.get("commit")!r}')
+print('Staged runtime, six native module files, five pinned addon hashes, patch descriptors and server commit verified.')
+PY
+
+mkdir -p "$OUT"
+PKGROOT="$(mktemp -d "${TMPDIR:-/tmp}/vscode-bionic-deb.XXXXXXXX")"
+trap 'rm -rf "$PKGROOT"' EXIT
+TERMUX_PACKAGE_PREFIX="$PKGROOT/data/data/com.termux/files/usr"
+INSTALLROOT="$TERMUX_PACKAGE_PREFIX/lib/vscode-server-bionic"
+SERVERROOT="$INSTALLROOT/.vscode-server/bin/$COMMIT"
+install -d "$PKGROOT/DEBIAN" "$TERMUX_PACKAGE_PREFIX/bin" "$INSTALLROOT/runtime" "$INSTALLROOT/.vscode-server/bin"
+cp -a "$PAYLOAD/runtime/." "$INSTALLROOT/runtime/"
+install -d "$SERVERROOT"
+cp -a "$PAYLOAD/server/." "$SERVERROOT/"
+rm -f "$SERVERROOT/node"
+install -m 0755 "$ROOT/packaging/termux/server-node" "$SERVERROOT/node"
+sed -e "s/@SERVER_COMMIT@/$COMMIT/g" "$ROOT/packaging/termux/code-server-bionic" > "$TERMUX_PACKAGE_PREFIX/bin/code-server-bionic"
+chmod 0755 "$TERMUX_PACKAGE_PREFIX/bin/code-server-bionic"
+sed -e "s/@SERVER_COMMIT@/$COMMIT/g" -e "s/@NODE_VERSION@/$NODE_VERSION/g" "$ROOT/packaging/termux/postinst" > "$PKGROOT/DEBIAN/postinst"
+chmod 0755 "$PKGROOT/DEBIAN/postinst"
+for script in prerm postrm; do install -m 0755 "$ROOT/packaging/termux/$script" "$PKGROOT/DEBIAN/$script"; done
+sed "s/@VERSION@/$VERSION/" "$ROOT/packaging/termux/control.in" > "$PKGROOT/DEBIAN/control"
+if grep -E '@(VERSION|SERVER_COMMIT|NODE_VERSION)@' "$TERMUX_PACKAGE_PREFIX/bin/code-server-bionic" "$PKGROOT/DEBIAN/postinst" "$PKGROOT/DEBIAN/control" >/dev/null; then fail 'Unsubstituted package metadata placeholder remains.'; fi
+chmod 0755 "$PKGROOT/DEBIAN"
+find "$PKGROOT" -type d -exec chmod 0755 {} +
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
+find "$PKGROOT" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+
+PACKAGE="$OUT/vscode-server-bionic_${VERSION}_aarch64.deb"
+dpkg-deb --root-owner-group --uniform-compression --compression=xz --threads-max=1 --build "$PKGROOT" "$PACKAGE"
+dpkg-deb --info "$PACKAGE"
+dpkg-deb --contents "$PACKAGE" >/dev/null
+bash "$ROOT/tools/check-termux-deb-prefix.sh" "$PACKAGE"
+(cd "$OUT" && sha256sum "$(basename "$PACKAGE")" > "$(basename "$PACKAGE").sha256")
+printf 'PACKAGE=%s\n' "$PACKAGE"
