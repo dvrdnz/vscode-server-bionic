@@ -14,65 +14,63 @@ server-package smoke test spawned a PTY and returned exit code 0; VS Code Server
 1.148.0 established a Remote-SSH connection; interactive terminals and remote
 file editing worked; live watching worked in a smaller workspace.
 
-The `vsda` reference harness has previously reported 11 PASS for C++/WASM
-interop and 6 PASS for WASM-only tests. Those are reference tests, **not** proof
-that the Rust N-API addon was built or loaded. No Rust `vsda.node` binary was
-available in the earlier build evidence.
+## Local assembly and Rust evidence
 
-## Implementation checks in this repository snapshot
+**Proven:** The local assembly downloaded the pinned VS Code Server 1.148.0
+archive and reported `SERVER_ARCHIVE_OK`; both exact-byte patches applied; all
+five upstream native addon builds completed and emitted output hashes.
 
-The full runtime assembly script, exact patch gate, native build steps, Rust
-build/interoperability steps, Debian packaging stage and two-clean-container
-CI workflow are present in source. The assembly explicitly removes any
-platform-specific glibc/musl Parcel watcher optional prebuild so the verified
-local Bionic build is selected. Their existence is not equivalent to a
-successful execution.
+The Rust toolchain initially had `rustc` 1.100.0 paired with an older Android
+standard-library package. After installing
+`rust-std-aarch64-linux-android` 1.100.0-1, the standalone target probe passed
+with `rust-std-ok`. The following commands then completed successfully:
 
-The following local checks have passed in the implementation workspace:
+- `cargo test --locked`: 4 passed, 0 failed.
+- `cargo build --locked --release --bin vsda-cli`: passed.
+- `cargo check --locked --features napi --lib`: passed.
+- `cargo build --locked --release --features napi --lib`: passed.
 
-- Manifest validation, including toolchain/workflow pin consistency
-- Python bytecode compilation for the patch, extraction and validation tools
-- Node syntax check for the addon smoke test
-- Bash and POSIX shell syntax checks for build and maintainer scripts
-- Fail-closed packaging test for an incomplete staging tree
-- YAML parse and job-structure check for `.github/workflows/ci.yml`
-- Exact patch application against the uploaded probe-backup files, producing
-  the expected result hashes
+The resulting `vsda.node` was ELF64 AArch64, Android API 24, NDK r30. Its
+SHA-256 was
+`7fd0cfbfc33360052c11ab961158db730a868e75f109cd0229a87e202e55501b`.
+The interop harness reported **18 PASS, 0 FAIL**. It used
+`VSDA_NATIVE_ORIGINAL=skip`; therefore the C++-original comparison was not run.
+Rust commands were run separately after the assembly stopped, not as part of a
+successful complete assembly.
 
-The last item validates the patch mechanism and those uploaded backups only;
-it does **not** establish that the same source hashes exist in Microsoft's
-official archive.
+## Repository and CI contract checks
+
+The uploaded working-tree snapshot had previously passed manifest validation,
+Python syntax checks, Node smoke-test syntax, shell syntax, patch tests,
+packaging fail-closed checks, build-path checks, pipeline-contract checks,
+Termux package-prefix checks, and workflow YAML parsing.
+
+The new Rust standard-library pin and container guard are being added to these
+contracts. They require a fresh execution of the corresponding tests after
+this change; their success must not be inferred from earlier test runs.
 
 ## Not proven
 
-- The official Microsoft archive has not yet been downloaded in this session;
-  its base file hashes have not been compared with the two patch descriptors.
-- The five native addon source builds have not been run by this CI pipeline.
-- The Rust `vsda` N-API build and interop harness have not been run in the
-  Termux CI container.
-- No complete staging tree or installable `.deb` has been produced by the new
-  pipeline.
-- No package installation, upgrade, removal or Remote-SSH connection has
-  been tested using the `.deb` itself.
-- Two independent CI builds have not yet been compared.
+- The complete assembly has not completed after the Rust standard-library
+  correction; no full staging tree or installable `.deb` has been produced.
+- The GitHub Actions build failed on an earlier commit because the isolated
+  spdlog checkout did not contain its vendored header submodule. Recursive
+  submodule initialization is now in the source, but the fix has not yet been
+  validated by a new CI run.
+- Two independent CI builds have not been compared byte-for-byte.
+- No `.deb` installation, upgrade, removal, or packaged Remote-SSH connection
+  has been tested on the Android device.
+- C++-original interoperability with the Rust N-API addon has not been tested
+  on a compatible x86-64 host.
 
 ## Open gates
 
-1. Verify the official server archive's source hashes. The patch descriptors
-   explicitly mark their base provenance as
-   `probe_backup_unverified_against_upstream`; any mismatch must stop the
-   build and trigger review.
-2. Run the new CI workflow. It must build all six native modules, pass Rust
-   tests and interop, pass the Bionic ELF scan, and produce two byte-identical
-   `.deb` files.
-3. Record and pin the official server archive SHA-256 from the first verified
-   download.
-4. Install the resulting package on the declared Termux AArch64 device, set
-   `remote.SSH.serverInstallPath` to
-   `/data/data/com.termux/files/usr/lib/vscode-server-bionic`, and verify a
-   real Remote-SSH session while confirming the existing
-   `$HOME/.vscode-server` remains unchanged.
-- Termux `.deb` payload-prefix test: a synthetic package under
-  `/data/data/com.termux/files/usr` is accepted, while a package containing
-  an FHS `/bin` path is rejected. This guards the Termux package-root layout;
-  it is not a substitute for installing the real package in Termux.
+1. Run all local shell, container-guard, manifest, and packaging tests after
+   the current changes.
+2. Run the complete assembly inside the exact pinned Termux container.
+3. Review all six emitted addon hashes, promote them into the manifest, and
+   rerun in release mode.
+4. Complete the CI package install/remove test and compare two independent
+   builds byte-for-byte.
+5. Install the release package on Termux AArch64 and verify Remote-SSH while
+   confirming the existing `$HOME/.vscode-server` remains unchanged.

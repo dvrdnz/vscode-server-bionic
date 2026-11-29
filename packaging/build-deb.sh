@@ -50,6 +50,15 @@ def sha(path):
     return h.hexdigest()
 
 runtime_doc=json.loads((root/'runtime/manifest/runtime.json').read_text())
+addons=json.loads((root/'runtime/manifest/addons.json').read_text())['addons']
+mode=os.environ.get("ADDON_HASH_MODE", "release")
+if mode not in ("bootstrap", "release"): raise SystemExit("ADDON_HASH_MODE must be bootstrap or release")
+pending=[a for a in addons if a.get("sha256") is None]
+if mode == "bootstrap":
+    if len(pending) != len(addons) or any(a.get("status") != "output-hash-pending-first-CI-build" for a in pending):
+        raise SystemExit("bootstrap requires every addon hash to be explicitly pending")
+elif pending:
+    raise SystemExit("release packaging requires all six addon output hashes to be pinned")
 runtime=runtime_doc['runtime']
 shim=runtime_doc['platform_shim']
 shim_path=payload/shim['artifact']
@@ -67,20 +76,16 @@ for library in runtime_doc['bundled_libraries']:
     if actual != library['sha256']:
         raise SystemExit(f'Runtime library SHA-256 mismatch: {library["name"]}: expected {library["sha256"]}, got {actual}')
 
-addons=json.loads((root/'runtime/manifest/addons.json').read_text())['addons']
 server=payload/'server'
 for addon in addons:
-    path=server/addon['artifact']
-    if not path.is_file(): raise SystemExit(f'Missing addon: {addon["name"]}: {path}')
+    path=server/addon["artifact"]
+    if not path.is_file(): raise SystemExit("Missing addon: {}: {}".format(addon["name"],path))
     actual=sha(path)
-    expected_hash=addon.get('sha256')
+    expected_hash=addon.get("sha256")
     if expected_hash is None:
-        if addon.get('status') != 'output-hash-pending-first-CI-build' or os.environ.get('ALLOW_UNPINNED_ADDON_SHA256') != '1':
-            raise SystemExit(f'Unpinned addon output hash is not permitted: {addon["name"]}')
-        print(f'BOOTSTRAP_HASH_PENDING {addon["name"]} {actual}')
+        print("BOOTSTRAP_HASH_PENDING {} {}".format(addon["name"],actual))
     elif actual != expected_hash:
-        raise SystemExit(f'Addon SHA-256 mismatch: {addon["name"]}: expected {expected_hash}, got {actual}')
-
+        raise SystemExit("Addon SHA-256 mismatch: {}: expected {}, got {}".format(addon["name"],expected_hash,actual))
 patches=json.loads((root/'runtime/manifest/patches.json').read_text())['patches']
 for patch in patches:
     descriptor=root/patch['file']
@@ -110,7 +115,7 @@ expected_commit=next(iter(expected_commits))
 expected_version=next(iter(expected_versions))
 if product.get('commit') != expected_commit or product.get('version') != expected_version:
     raise SystemExit(f'VS Code Server identity mismatch: expected {expected_version}/{expected_commit}, got {product.get("version")!r}/{product.get("commit")!r}')
-print('Staged runtime, six native module files, five pinned addon hashes, patch descriptors and server commit verified.')
+print('Staged runtime, six native module files, addon hash mode, patch descriptors and server commit verified.')
 PY
 
 mkdir -p "$OUT"

@@ -26,18 +26,26 @@ unless upstream changes are unavoidable.
 A development test copy has demonstrated:
 
 - Node.js 24.22.3 running on Android Bionic.
-- Functional tests for five Bionic native addons.
-- Reference C++/WASM interoperability tests for `vsda`; the Rust N-API addon has not yet been built and loaded.
+- Five upstream native addons built and loaded on-device.
 - VS Code Server 1.148.0 startup and Remote-SSH connection.
-- Interactive remote terminals and remote file editing.
-- Live file watching in a smaller workspace.
+- Interactive remote terminals, remote file editing, and live file watching
+  in a smaller workspace.
+- The project-owned Rust `vsda` adapter built as an Android/Bionic N-API
+  addon. Four Rust unit tests passed; the release CLI and N-API library built;
+  the N-API/WASM interop harness reported 18 PASS and 0 FAIL. The C++ original
+  comparison was explicitly skipped on AArch64.
 
-These results describe a development test environment. The full Termux CI
-assembly and `.deb` packaging workflow is now present, including two clean
-builds compared byte-for-byte and a Termux-container install/removal test. It
-has not yet completed a GitHub Actions run; no installable `.deb` is currently
-available. The first CI build must also establish the Rust `vsda` output hash
-and the official server archive SHA-256 before release.
+The local assembly attempt downloaded and verified the pinned official server
+archive, applied both exact-byte patches, and built the five upstream addons.
+It then stopped at the Rust stage because the installed Android Rust standard
+library did not match `rustc`; after installing the matching package, the Rust
+build and interop checks passed when run separately. The complete assembly has
+not yet been rerun to package completion.
+
+The CI workflow previously failed because the isolated spdlog checkout lacked
+its vendored submodule. The assembly now initializes pinned submodules
+recursively, but that correction has not yet been confirmed by a new GitHub
+Actions build. No installable `.deb` or reproducibility result is available.
 
 ## Compatibility and limitations
 

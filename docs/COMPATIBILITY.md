@@ -10,13 +10,13 @@ This document records verified compatibility, not intended compatibility.
 | VS Code Server | 1.148.0 |
 | Server commit | `661626d0e72f97806550790a98fb87116c9db825` |
 | Remote-SSH | Connection and remote terminal verified in the development copy |
-| Native addons | Five upstream Bionic addons loaded and tested in the development copy |
-| Rust `vsda` N-API | Source and lockfile present; CI build/load not yet verified |
-| ICU | 79.1 Termux package and six bundled-library SHA-256 values recorded in the runtime manifest; package runtime test pending |
+| Native addons | Five upstream Bionic addons built, loaded and tested in the development copy |
+| Rust `vsda` N-API | Built on Termux AArch64; 4 Rust tests passed; N-API/WASM interop 18 PASS / 0 FAIL with C++ original skipped |
+| ICU | 79.1 Termux package and six bundled-library SHA-256 values recorded in the runtime manifest; packaged runtime test pending |
 
 The evidence above comes from a single test environment. It is not a claim
 of compatibility with every Android release, device, Termux package set, or
-VS Code Server commit. The new CI workflow has not yet completed a build.
+VS Code Server commit. The full CI package build has not yet completed.
 
 ## Known limitations and open verification
 
@@ -25,7 +25,8 @@ VS Code Server commit. The new CI workflow has not yet completed a build.
 - Extension installation and extension execution have not been verified.
 - Debugging and language-server workflows have not been verified.
 - Restart persistence and long-duration stability have not been verified.
-- The official server archive has not yet been checked against the patch base
-  hashes in the new build pipeline.
+- The official server archive SHA-256 pin and exact patch application passed
+  in the local assembly attempt; the full packaged server has not yet been
+  exercised.
 - No installable `.deb` has yet been produced or installed on the Android
   device; a real packaged Remote-SSH test remains open.

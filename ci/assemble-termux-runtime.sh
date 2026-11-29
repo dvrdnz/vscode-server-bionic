@@ -2,13 +2,18 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-WORK="${WORK_DIR:-/tmp/vscode-bionic-build}"
-STAGE="${STAGE_ROOT:-$WORK/stage}"
-OUT="${OUT_DIR:-/out}"
-TOOLCHAIN_LOCK="$ROOT/ci/toolchain.lock.json"
 TERMUX_SYSTEM_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
+export TMPDIR
+WORK="${WORK_DIR:-$TMPDIR/vscode-bionic-build}"
+STAGE="${STAGE_ROOT:-$WORK/stage}"
+OUT="${OUT_DIR:-${WORK%/*}/vscode-bionic-out}"
+TOOLCHAIN_LOCK="$ROOT/ci/toolchain.lock.json"
+ADDON_HASH_MODE="${ADDON_HASH_MODE:-auto}"
+[[ "$ADDON_HASH_MODE" == auto || "$ADDON_HASH_MODE" == bootstrap || "$ADDON_HASH_MODE" == release ]] || { printf "ERROR: ADDON_HASH_MODE must be auto, bootstrap or release\\n" >&2; exit 1; }
 HOME="${HOME:-${TERMUX_SYSTEM_PREFIX%/usr}/home}"
 export HOME
+
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==== %s ====\n' "$*"; }
@@ -22,12 +27,18 @@ print("" if value is None else value)
 PY
 }
 
+need python3
+need realpath
+source "$ROOT/ci/build-path-guards.sh"
+TERMUX_IMAGE_REF="$(get_toolchain termux_container image)@$(get_toolchain termux_container digest)"
+vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
+mkdir -p "$TMPDIR"
+vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$WORK" "$STAGE" "$OUT"
 need pkg
 log 'Install Termux build dependencies'
 pkg update -y
-pkg install -y nodejs-lts libicu npm clang rust python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk
-export TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
-mkdir -p "$TMPDIR"
+RUST_STD_ANDROID_VERSION="$(get_toolchain build_tools rust_std_aarch64_linux_android)"
+pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys
 patches=json.load(open(sys.argv[1]))['patches']
@@ -56,14 +67,29 @@ MAKE_VERSION="$(get_toolchain build_tools make)"
 NPM_CLI_COMMIT="$(get_toolchain npm_cli commit)"
 NPM_CLI_VERSION="$(get_toolchain npm_cli version)"
 NODE_GYP_VERSION="$(get_toolchain npm_cli node_gyp_version)"
-TERMUX_IMAGE_REF="$(get_toolchain termux_container image)@$(get_toolchain termux_container digest)"
-[[ "${TERMUX_IMAGE:-$TERMUX_IMAGE_REF}" == "$TERMUX_IMAGE_REF" ]] || fail 'Termux container image differs from ci/toolchain.lock.json'
 
 for c in curl sha256sum dpkg-deb git python3 tar openssl node npm cargo rustc clang clang++ make cmake readelf dpkg-query od awk base64; do need "$c"; done
 [[ "$(dpkg --print-architecture)" == aarch64 ]] || fail "Termux build container architecture must be aarch64"
 
 log 'Validate source manifests'
 python3 "$ROOT/tools/validate_manifests.py"
+if [[ "$ADDON_HASH_MODE" == auto ]]; then
+  ADDON_HASH_MODE="$(python3 - "$ROOT/runtime/manifest/addons.json" <<'PY'
+import json,sys
+addons=json.load(open(sys.argv[1]))["addons"]
+pending=[a.get("sha256") is None for a in addons]
+if not addons:
+    raise SystemExit("addon manifest is empty")
+if all(pending):
+    print("bootstrap")
+elif not any(pending):
+    print("release")
+else:
+    raise SystemExit("mixed addon hash state: either all outputs must be pending for bootstrap or all pinned for release")
+PY
+  )" || fail "cannot resolve addon hash mode"
+fi
+printf "ADDON_HASH_MODE=%s\n" "$ADDON_HASH_MODE"
 
 log 'Check pinned Termux toolchain'
 [[ "$(node --version)" == "v$NODE_VERSION" ]] || fail "Node must be v$NODE_VERSION, got $(node --version)"
@@ -72,6 +98,11 @@ log 'Check pinned Termux toolchain'
 [[ "$(dpkg-query -W -f='${Version}' libicu)" == "$ICU_VERSION" ]] || fail 'libicu package version mismatch'
 [[ "$(rustc --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "rustc must be $RUST_VERSION"
 [[ "$(cargo --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "cargo must be $RUST_VERSION"
+[[ "$(dpkg-query -W -f='${Version}' rust-std-aarch64-linux-android)" == "$RUST_STD_ANDROID_VERSION" ]] || fail "rust-std-aarch64-linux-android must be $RUST_STD_ANDROID_VERSION"
+RUST_ANDROID_LIBDIR="$(rustc --print target-libdir --target aarch64-linux-android)"
+for crate in std core alloc; do
+  compgen -G "$RUST_ANDROID_LIBDIR/lib$crate-*.rlib" >/dev/null || fail "Rust Android target library missing: lib$crate"
+done
 [[ "$(clang --version | awk 'NR==1 {print $3}')" == "$CLANG_VERSION" ]] || fail "clang must be $CLANG_VERSION"
 [[ "$(python3 --version | awk '{print $2}')" == "$PYTHON_VERSION" ]] || fail "Python must be $PYTHON_VERSION"
 [[ "$(cmake --version | awk 'NR==1 {print $3}')" == "$CMAKE_VERSION" ]] || fail "CMake must be $CMAKE_VERSION"
@@ -202,6 +233,15 @@ while IFS='|' read -r name ref artifact version source_type repository commit ta
     git -C "$source" fetch --quiet --depth 1 origin "$commit"
     git -C "$source" checkout --quiet --detach FETCH_HEAD
     [[ "$(git -C "$source" rev-parse HEAD)" == "$commit" ]] || fail "$name source commit mismatch"
+    if [[ -f "$source/.gitmodules" ]]; then
+      log "Initialize pinned submodules for $name"
+      git -C "$source" submodule sync --recursive
+      git -C "$source" submodule update --init --recursive
+      if git -C "$source" submodule status --recursive | grep -E "^[+-U]"; then
+        fail "$name has an uninitialized, mismatched or conflicted submodule"
+      fi
+      git -C "$source" submodule status --recursive > "$WORK/sources/${ref}.submodules.txt"
+    fi
   else
     [[ -n "$tarball" && -n "$integrity" ]] ||
       fail "$name: npm tarball/integrity missing after lock parsing"
@@ -283,8 +323,12 @@ if package.get('name')!='vsda' or package.get('version')!='1.4.4':
     raise SystemExit(f"VS Code server vsda package identity mismatch: {package.get('name')}@{package.get('version')}")
 PY
 cargo test --locked --manifest-path "$VSDA_ROOT/Cargo.toml"
-cargo test --locked --features napi --manifest-path "$VSDA_ROOT/Cargo.toml"
-cargo build --locked --release --features napi --manifest-path "$VSDA_ROOT/Cargo.toml"
+cargo build --locked --release --bin vsda-cli \
+  --manifest-path "$VSDA_ROOT/Cargo.toml"
+cargo check --locked --features napi --lib \
+  --manifest-path "$VSDA_ROOT/Cargo.toml"
+cargo build --locked --release --features napi --lib \
+  --manifest-path "$VSDA_ROOT/Cargo.toml"
 VSDA_TARGET="$CARGO_TARGET_DIR/release/vsda.node"
 install -d "$PAYLOAD/server/node_modules/vsda/build/Release"
 install -m 0755 "$CARGO_TARGET_DIR/release/libvsda.so" "$VSDA_TARGET"
@@ -336,7 +380,9 @@ find "$PAYLOAD" -type f -print0 | while IFS= read -r -d '' elf; do
 done
 
 log 'Build the actual installable Termux .deb'
-ALLOW_UNPINNED_ADDON_SHA256=1 PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
+BOOTSTRAP_SUFFIX=
+if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=+bootstrap; fi
+ADDON_HASH_MODE="$ADDON_HASH_MODE" PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1${BOOTSTRAP_SUFFIX}}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
 
 log 'Install, verify and remove the generated .deb in Termux'
 PACKAGE_FILE="$(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print -quit)"
@@ -366,6 +412,7 @@ PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
 SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 {
   printf 'source_commit=%s\n' "$SOURCE_COMMIT"
+  printf 'addon_hash_mode=%s\n' "$ADDON_HASH_MODE"
   printf 'source_date_epoch=%s\n' "$SOURCE_DATE_EPOCH"
   printf 'server_version=%s\n' "$SERVER_VERSION"
   printf 'server_commit=%s\n' "$SERVER_COMMIT"
@@ -422,6 +469,17 @@ for dep in lock['dependencies']:
     print(f"{dep['name']}={pin}")
 PY
 } > "$OUT/build-info.txt"
+python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/server" > "$OUT/addon-output-hashes.json" <<'PY'
+import hashlib,json,pathlib,sys
+manifest=json.loads(pathlib.Path(sys.argv[1]).read_text())
+root=pathlib.Path(sys.argv[2])
+items=[]
+for addon in manifest["addons"]:
+    path=root/addon["artifact"]
+    if not path.is_file(): raise SystemExit(f"missing built addon: {addon['name']}")
+    items.append({"name":addon["name"],"version":addon["version"],"artifact":addon["artifact"],"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
+print(json.dumps({"schema_version":1,"addons":items},indent=2,sort_keys=True))
+PY
 
 log 'Final artifact inventory'
 sha256sum "$PACKAGE_FILE" "$OUT/build-info.txt"
