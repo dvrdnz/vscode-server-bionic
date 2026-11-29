@@ -65,6 +65,8 @@ def require_hash(value: Any, label: str) -> str:
 
 def load_patch_plan(manifest_path: Path, patch_dir: Path, repo_root: Path) -> list[dict[str, Any]]:
     manifest = read_json(manifest_path, "patch manifest")
+    if manifest.get("schema_version") != 1:
+        raise PatchError("unsupported patch manifest schema version")
     entries = manifest.get("patches")
     if not isinstance(entries, list) or not entries:
         raise PatchError("patch manifest must contain a non-empty 'patches' array")
@@ -126,6 +128,17 @@ def load_patch_plan(manifest_path: Path, patch_dir: Path, repo_root: Path) -> li
         provenance = descriptor.get("base_provenance")
         if not isinstance(provenance, str) or not provenance:
             raise PatchError(f"{patch_id}.base_provenance must be a non-empty string")
+        manifest_values = {
+            "target_commit": commit,
+            "target_version": version,
+            "target_file": target_key,
+            "base_sha256": source_hash,
+            "result_sha256": result_hash,
+            "base_provenance": provenance,
+        }
+        for field, expected_value in manifest_values.items():
+            if entry.get(field) != expected_value:
+                raise PatchError(f"manifest/descriptor {field} mismatch: {patch_id}")
         plan.append({
             "id": patch_id, "product": product, "version": version, "commit": commit,
             "target": target_file, "source_hash": source_hash, "result_hash": result_hash,

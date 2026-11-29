@@ -251,10 +251,14 @@ def validate_addons(document: dict, lock: dict) -> None:
             addon.get("source_type"), f"{label}.source_type"
         )
         if addon.get("sha256") is None:
-            if source_type != "project" or status != "output-hash-pending-first-CI-build":
-                fail(f"{label}.sha256: only the explicitly pending project addon may omit its output hash")
+            if status != "output-hash-pending-first-CI-build":
+                fail(f"{label}.sha256: missing output hash is not explicitly pending")
         else:
             validate_sha256(addon.get("sha256"), f"{label}.sha256")
+
+        device_probe_hash = addon.get("device_probe_sha256")
+        if device_probe_hash is not None:
+            validate_sha256(device_probe_hash, f"{label}.device_probe_sha256")
 
         if source_type in ("git", "npm"):
             source_ref = require_string(

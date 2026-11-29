@@ -8,7 +8,7 @@
   },
   "target_file": "out/vs/workbench/api/node/extensionHostProcess.js",
   "operation": "exact_byte_replacement",
-  "base_provenance": "verified_against_local_server_archive_extract",
+  "base_provenance": "verified_upstream",
   "expected_source_sha256": "c65e7b6752dc666772be5ef860b67be5dc3b926f297aed748e83849064ec639d",
   "expected_result_sha256": "b783ebf36f8ffeb90cc53aab285cf9f038eb662953904ee676e745217a625c6a",
   "expected_occurrences": 1,

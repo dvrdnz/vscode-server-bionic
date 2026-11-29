@@ -139,6 +139,8 @@ git -C "$NPM_CLI" fetch --quiet --depth 1 origin "$NPM_CLI_COMMIT"
 git -C "$NPM_CLI" checkout --quiet --detach FETCH_HEAD
 [[ "$(git -C "$NPM_CLI" rev-parse HEAD)" == "$NPM_CLI_COMMIT" ]] || fail 'npm CLI source commit mismatch'
 (cd "$NPM_CLI" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+NPM_TAR_VERSION="$(node -p "require('$NPM_CLI/package-lock.json').packages['node_modules/tar'].version")"
+[[ -f "$NPM_CLI/node_modules/tar/package.json" && "$(node -p "require('$NPM_CLI/node_modules/tar/package.json').version")" == "$NPM_TAR_VERSION" ]] || fail 'pinned npm CLI tar dependency is missing or mismatched'
 NPM11="$NPM_CLI/bin/npm-cli.js"
 NODE_GYP="$NPM_CLI/node_modules/node-gyp/bin/node-gyp.js"
 [[ "$(node "$NPM11" --version)" == "$NPM_CLI_VERSION" ]] || fail "pinned npm CLI must be $NPM_CLI_VERSION"
@@ -168,7 +170,14 @@ print(f'SERVER_ARCHIVE_OK version={version} commit={commit}')
 PY
 
 log 'Apply exact-byte VS Code patches'
-python3 "$ROOT/ci/apply-patches.py" "$PAYLOAD/server"
+PATCH_STAGING="$WORK/patched-server-files"
+python3 "$ROOT/tools/apply_patches.py" \
+  --server-root "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/patches.json" \
+  --patch-dir "$ROOT/dependencies/patches" \
+  --repo-root "$ROOT" \
+  --staging-dir "$PATCH_STAGING"
+cp -a "$PATCH_STAGING/." "$PAYLOAD/server/"
 
 log 'Build the five upstream native addons'
 python3 - "$ROOT" <<'PY' > "$WORK/addons.tsv"
@@ -247,7 +256,11 @@ PY
   fi
 
   [[ -f "$source/binding.gyp" ]] || fail "$name source has no binding.gyp"
-  (cd "$source" && node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
+  if [[ "$name" == "@vscode/sqlite3" ]]; then
+    (cd "$source" && NODE_PATH="$NPM_CLI/node_modules" node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
+  else
+    (cd "$source" && node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
+  fi
   filename="${artifact##*/}"
   built="$source/build/Release/$filename"
   [[ -f "$built" ]] || fail "$name did not produce $built"
@@ -323,7 +336,7 @@ find "$PAYLOAD" -type f -print0 | while IFS= read -r -d '' elf; do
 done
 
 log 'Build the actual installable Termux .deb'
-ALLOW_UNPINNED_PROJECT_ADDON_SHA256=1 PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
+ALLOW_UNPINNED_ADDON_SHA256=1 PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
 
 log 'Install, verify and remove the generated .deb in Termux'
 PACKAGE_FILE="$(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print -quit)"

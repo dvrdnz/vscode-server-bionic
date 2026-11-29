@@ -75,7 +75,7 @@ for addon in addons:
     actual=sha(path)
     expected_hash=addon.get('sha256')
     if expected_hash is None:
-        if addon['source_type'] != 'project' or addon['name'] != 'vsda' or os.environ.get('ALLOW_UNPINNED_PROJECT_ADDON_SHA256') != '1':
+        if addon.get('status') != 'output-hash-pending-first-CI-build' or os.environ.get('ALLOW_UNPINNED_ADDON_SHA256') != '1':
             raise SystemExit(f'Unpinned addon output hash is not permitted: {addon["name"]}')
         print(f'BOOTSTRAP_HASH_PENDING {addon["name"]} {actual}')
     elif actual != expected_hash:

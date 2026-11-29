@@ -7,50 +7,55 @@
       "version": "1.2.0-beta.18",
       "artifact": "node_modules/node-pty/build/Release/pty.node",
       "artifact_kind": "server-tree-target",
-      "sha256": "51dee15fff9c8622a36cae0f953453a01f3d12152754f6bd1519d5ccfe40ef91",
+      "sha256": null,
+      "device_probe_sha256": "51dee15fff9c8622a36cae0f953453a01f3d12152754f6bd1519d5ccfe40ef91",
       "source_type": "npm",
       "source_ref": "node-pty",
-      "status": "device-probe-verified; CI artifact not yet built"
+      "status": "output-hash-pending-first-CI-build"
     },
     {
       "name": "@parcel/watcher",
       "version": "2.5.6",
       "artifact": "node_modules/@parcel/watcher/build/Release/watcher.node",
       "artifact_kind": "server-tree-target",
-      "sha256": "095574b3ed65723da0866a224249b7ed3e38752cba640b764b244716e066cc53",
+      "sha256": null,
+      "device_probe_sha256": "095574b3ed65723da0866a224249b7ed3e38752cba640b764b244716e066cc53",
       "source_type": "git",
       "source_ref": "@parcel/watcher",
-      "status": "device-probe-verified; CI artifact not yet built"
+      "status": "output-hash-pending-first-CI-build"
     },
     {
       "name": "@vscode/native-watchdog",
       "version": "1.4.6",
       "artifact": "node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
       "artifact_kind": "server-tree-target",
-      "sha256": "411918aee06d091c38356c8c23c106abae2e5d86ebe455c237521ca3bdc21641",
+      "sha256": null,
+      "device_probe_sha256": "411918aee06d091c38356c8c23c106abae2e5d86ebe455c237521ca3bdc21641",
       "source_type": "git",
       "source_ref": "@vscode/native-watchdog",
-      "status": "device-probe-verified; CI artifact not yet built"
+      "status": "output-hash-pending-first-CI-build"
     },
     {
       "name": "@vscode/sqlite3",
       "version": "5.1.12-vscode",
       "artifact": "node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
       "artifact_kind": "server-tree-target",
-      "sha256": "b8f0bb04d71699df5808851bbc1cb9a9c05ce1f2ea84cc4cedc713417fb6b8c0",
+      "sha256": null,
+      "device_probe_sha256": "b8f0bb04d71699df5808851bbc1cb9a9c05ce1f2ea84cc4cedc713417fb6b8c0",
       "source_type": "git",
       "source_ref": "@vscode/sqlite3",
-      "status": "device-probe-verified; CI artifact not yet built"
+      "status": "output-hash-pending-first-CI-build"
     },
     {
       "name": "@vscode/spdlog",
       "version": "0.15.8",
       "artifact": "node_modules/@vscode/spdlog/build/Release/spdlog.node",
       "artifact_kind": "server-tree-target",
-      "sha256": "e154d58264aa77cc1efd2ebd38a6434cbc9e73336af94caa3558aea4ce1083b0",
+      "sha256": null,
+      "device_probe_sha256": "e154d58264aa77cc1efd2ebd38a6434cbc9e73336af94caa3558aea4ce1083b0",
       "source_type": "git",
       "source_ref": "@vscode/spdlog",
-      "status": "device-probe-verified; CI artifact not yet built"
+      "status": "output-hash-pending-first-CI-build"
     },
     {
       "name": "vsda",

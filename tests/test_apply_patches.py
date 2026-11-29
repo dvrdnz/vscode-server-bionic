@@ -43,7 +43,20 @@ class ApplyPatchesTests(unittest.TestCase):
         }
         descriptor_bytes = json.dumps(descriptor).encode()
         (self.patch_dir / "test.json").write_bytes(descriptor_bytes)
-        manifest = {"patches": [{"id": "test-patch", "file": "dependencies/patches/test.json", "sha256": digest(descriptor_bytes)}]}
+        manifest = {
+            "schema_version": 1,
+            "patches": [{
+                "id": "test-patch",
+                "file": "dependencies/patches/test.json",
+                "sha256": digest(descriptor_bytes),
+                "target_commit": "abc123",
+                "target_version": "1.2.3",
+                "target_file": "bundle.js",
+                "base_sha256": digest(self.source),
+                "result_sha256": digest(self.result),
+                "base_provenance": "test_fixture",
+            }],
+        }
         self.manifest = self.root / "runtime" / "manifest" / "patches.json"
         self.manifest.write_text(json.dumps(manifest))
 
@@ -65,7 +78,20 @@ class ApplyPatchesTests(unittest.TestCase):
         descriptor["expected_source_sha256"] = digest(altered)
         descriptor_bytes = json.dumps(descriptor).encode()
         descriptor_path.write_bytes(descriptor_bytes)
-        self.manifest.write_text(json.dumps({"patches": [{"id": "test-patch", "file": "dependencies/patches/test.json", "sha256": digest(descriptor_bytes)}]}))
+        self.manifest.write_text(json.dumps({
+            "schema_version": 1,
+            "patches": [{
+                "id": "test-patch",
+                "file": "dependencies/patches/test.json",
+                "sha256": digest(descriptor_bytes),
+                "target_commit": "abc123",
+                "target_version": "1.2.3",
+                "target_file": "bundle.js",
+                "base_sha256": digest(altered),
+                "result_sha256": digest(self.result),
+                "base_provenance": "test_fixture",
+            }],
+        }))
         with self.assertRaisesRegex(apply_patches.PatchError, "occurrence mismatch"):
             apply_patches.build_outputs(self.server, self.plan())
 

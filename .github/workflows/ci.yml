@@ -24,7 +24,7 @@ jobs:
       - name: Run patch application tests
         run: python3 -m unittest discover -s tests -v
       - name: Check Python syntax
-        run: python3 -m py_compile ci/apply-patches.py ci/extract-server.py tools/validate_manifests.py
+        run: python3 -m py_compile ci/extract-server.py tools/apply_patches.py tools/validate_manifests.py
       - name: Check Node smoke-test syntax
         run: node --check ci/smoke-addons.cjs
       - name: Check shell syntax
