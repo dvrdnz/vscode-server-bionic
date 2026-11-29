@@ -25,7 +25,7 @@ PY
 need pkg
 log 'Install Termux build dependencies'
 pkg update -y
-pkg install -y nodejs-lts libicu npm clang rust python cmake make binutils git curl tar gzip dpkg openssl pkg-config xz-utils coreutils findutils grep sed gawk
+pkg install -y nodejs-lts libicu npm clang rust python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk
 export TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
 mkdir -p "$TMPDIR"
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'

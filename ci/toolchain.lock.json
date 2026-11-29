@@ -11,9 +11,9 @@
   },
   "build_tools": {
     "clang": "21.1.8",
-    "rustc": "1.95.0",
-    "python": "3.14.6",
-    "cmake": "4.4.4",
+    "rustc": "1.100.0",
+    "python": "3.14.10",
+    "cmake": "4.5.1",
     "make": "4.4.1"
   },
   "npm_cli": {
