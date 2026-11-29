@@ -76,4 +76,17 @@ if grep -Fq 'ALLOW_UNPINNED_ADDON_SHA256' "$ASSEMBLY" "$PACKAGING"; then
   echo 'ERROR: legacy unpinned-addon bypass remains' >&2
   exit 1
 fi
+verify_lock_line="$(grep -nF 'vscode_bionic_verify_toolchain_lock "$TOOLCHAIN_LOCK"' "$ASSEMBLY" | cut -d: -f1)"
+path_guard_line="$(grep -nF 'vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TMPDIR"' "$ASSEMBLY" | cut -d: -f1)"
+tmpdir_create_line="$(grep -nF 'mkdir -p "$TMPDIR"' "$ASSEMBLY" | cut -d: -f1)"
+[[ -n "$verify_lock_line" && "$verify_lock_line" -lt "$guard_line" && "$verify_lock_line" -lt "$pkg_update_line" ]] || { echo 'ERROR: full lock integrity check must precede container and package operations' >&2; exit 1; }
+[[ -n "$path_guard_line" && -n "$tmpdir_create_line" && "$path_guard_line" -lt "$tmpdir_create_line" && "$tmpdir_create_line" -lt "$pkg_update_line" ]] || { echo 'ERROR: TMPDIR must be validated before it is created or package operations begin' >&2; exit 1; }
+image_env_count="$(grep -Fc -- '--env TERMUX_IMAGE="$TERMUX_IMAGE"' "$WORKFLOW")"
+[[ "$image_env_count" -eq 2 ]] || { echo "ERROR: TERMUX_IMAGE must be explicitly passed to both Docker builds (found $image_env_count)" >&2; exit 1; }
+image_arg_count="$(grep -Fc -- "' _ \"\$TERMUX_IMAGE\"" "$WORKFLOW")"
+image_restore_count="$(grep -Fc -- 'TERMUX_IMAGE="$1"' "$WORKFLOW")"
+[[ "$image_arg_count" -eq 2 && "$image_restore_count" -eq 2 ]] || {
+  echo "ERROR: both Docker login shells must restore TERMUX_IMAGE from the explicit positional argument (args=$image_arg_count restores=$image_restore_count)" >&2
+  exit 1
+}
 printf '%s\n' 'PASS: submodule, Rust std pin, container guard, bootstrap/release, packaging, sentinel and hash-report contracts'

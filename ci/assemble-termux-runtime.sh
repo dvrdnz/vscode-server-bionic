@@ -28,13 +28,15 @@ PY
 }
 
 need realpath
+need sha256sum
 source "$ROOT/ci/build-path-guards.sh"
 source "$ROOT/ci/toolchain-lock.sh"
+vscode_bionic_verify_toolchain_lock "$TOOLCHAIN_LOCK"
 TERMUX_IMAGE_REF="$(vscode_bionic_get_termux_image_ref "$TOOLCHAIN_LOCK")"
 RUST_STD_ANDROID_VERSION="$(vscode_bionic_get_rust_std_version "$TOOLCHAIN_LOCK")"
 vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
+vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TMPDIR" "$WORK" "$STAGE" "$OUT"
 mkdir -p "$TMPDIR"
-vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$WORK" "$STAGE" "$OUT"
 need pkg
 log 'Install Termux build dependencies'
 pkg update -y

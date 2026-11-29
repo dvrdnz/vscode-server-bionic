@@ -1,6 +1,29 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# The early Termux bootstrap runs before Python is installed. Pin the complete
+# lock-file bytes so malformed or modified JSON cannot trigger package changes.
+VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='5f8682fd87f8392b972d9c97a45d0ff51d275314d5824e6a0bdc47dd61dab15a'
+
+vscode_bionic_verify_toolchain_lock() {
+  local lock_file="$1" actual
+  [[ -f "$lock_file" && -r "$lock_file" ]] || {
+    printf 'ERROR: toolchain lock is not readable: %s\n' "$lock_file" >&2
+    return 1
+  }
+  command -v sha256sum >/dev/null 2>&1 || {
+    printf '%s\n' 'ERROR: sha256sum is required to verify the toolchain lock' >&2
+    return 1
+  }
+  actual="$(sha256sum "$lock_file")"
+  actual="${actual%% *}"
+  [[ "$actual" == "$VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256" ]] || {
+    printf 'ERROR: toolchain lock SHA-256 mismatch: expected %s, got %s\n' \
+      "$VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256" "$actual" >&2
+    return 1
+  }
+}
+
 # Read one simple JSON string from a direct member of a top-level object.
 # This deliberately supports only the canonical lock-file shape used here:
 # one object header per line and unescaped scalar string values. Anything

@@ -72,6 +72,8 @@ jobs:
             "$TERMUX_IMAGE" \
             bash -lc '
               set -Eeuo pipefail
+              TERMUX_IMAGE="$1"
+              export TERMUX_IMAGE
               TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
               rm -rf "$TERMUX_WORK/source"
               mkdir -p "$TERMUX_WORK/source" "$TERMUX_WORK/out"
@@ -80,7 +82,7 @@ jobs:
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
                 bash "$TERMUX_WORK/source/ci/assemble-termux-runtime.sh"
-            '
+            ' _ "$TERMUX_IMAGE"
       - name: Build independently a second time in a fresh container
         env:
           TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
@@ -96,6 +98,8 @@ jobs:
             "$TERMUX_IMAGE" \
             bash -lc '
               set -Eeuo pipefail
+              TERMUX_IMAGE="$1"
+              export TERMUX_IMAGE
               TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
               rm -rf "$TERMUX_WORK/source"
               mkdir -p "$TERMUX_WORK/source" "$TERMUX_WORK/out"
@@ -104,7 +108,7 @@ jobs:
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
                 bash "$TERMUX_WORK/source/ci/assemble-termux-runtime.sh"
-            '
+            ' _ "$TERMUX_IMAGE"
       - name: Require bit-for-bit identical Debian packages and provenance
         run: |
           first_dir="${RUNNER_TEMP}/vscode-bionic-out/build-1/out"

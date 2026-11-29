@@ -12,13 +12,25 @@ vscode_bionic_resolve_path() {
 }
 
 vscode_bionic_guard_paths() {
-  local root="$1" prefix="$2" work="$3" stage="$4" out="$5"
-  local resolved_root resolved_prefix resolved_work resolved_stage resolved_out path
+  local root="$1" prefix="$2" tmpdir="$3" work="$4" stage="$5" out="$6"
+  local resolved_root resolved_prefix resolved_tmpdir resolved_work resolved_stage resolved_out path
   resolved_root="$(realpath -e -- "$root")"
   resolved_prefix="$(realpath -m -- "$prefix")"
+  resolved_tmpdir="$(vscode_bionic_resolve_path "$tmpdir")"
   resolved_work="$(vscode_bionic_resolve_path "$work")"
   resolved_stage="$(vscode_bionic_resolve_path "$stage")"
   resolved_out="$(vscode_bionic_resolve_path "$out")"
+
+  case "$resolved_tmpdir" in
+    "$resolved_prefix"/tmp|"$resolved_prefix"/tmp/*) ;;
+    *) printf 'ERROR: TMPDIR must be PREFIX/tmp or its descendant: %s\n' "$resolved_tmpdir" >&2; return 1 ;;
+  esac
+  case "$resolved_root/" in
+    "$resolved_tmpdir/"*) printf 'ERROR: TMPDIR contains source tree: %s\n' "$resolved_tmpdir" >&2; return 1 ;;
+  esac
+  case "$resolved_tmpdir/" in
+    "$resolved_root/"*) printf 'ERROR: TMPDIR is inside source tree: %s\n' "$resolved_tmpdir" >&2; return 1 ;;
+  esac
 
   [[ "$resolved_stage" == "$resolved_work/stage" ]] || {
     printf 'ERROR: STAGE_ROOT must be exactly WORK_DIR/stage (got %s)\n' "$resolved_stage" >&2
@@ -49,7 +61,8 @@ vscode_bionic_guard_paths() {
     "$resolved_work/"*) printf '%s\n' 'ERROR: OUT_DIR cannot contain WORK_DIR' >&2; return 1 ;;
   esac
 
-  printf 'BUILD_PATHS_OK work=%s stage=%s out=%s\n' "$resolved_work" "$resolved_stage" "$resolved_out"
+  printf 'BUILD_PATHS_OK tmp=%s work=%s stage=%s out=%s\n' \
+    "$resolved_tmpdir" "$resolved_work" "$resolved_stage" "$resolved_out"
 }
 
 vscode_bionic_require_termux_container() {

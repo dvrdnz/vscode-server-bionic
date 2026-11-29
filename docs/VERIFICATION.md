@@ -53,6 +53,11 @@ packaging tests; all 8 Python unit tests; manifest validation; and workflow
 YAML parsing. These are repository-level checks, not a run inside the pinned
 Termux image.
 
+The updated regression suite additionally verifies the complete toolchain-lock
+SHA-256 before package operations, rejects a modified lock file, checks that
+`TMPDIR` remains under `PREFIX/tmp` before creation, and requires both Docker
+build invocations to pass the pinned `TERMUX_IMAGE`. These checks passed in the
+local review workspace; they do not substitute for the pinned Termux build.
 ## Not proven
 
 - The complete assembly has not completed after the Rust standard-library

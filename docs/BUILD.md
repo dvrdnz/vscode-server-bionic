@@ -22,6 +22,14 @@ Python's installed version is then checked against the lock file. The
 `.github/workflows/ci.yml` workflow runs metadata/static gates and then this
 build.
 
+The complete lock-file byte sequence is SHA-256-pinned in
+`ci/toolchain-lock.sh` and verified before the image guard or package-manager
+activity. Updating `ci/toolchain.lock.json` therefore requires an intentional,
+reviewed update of that digest and its regression test. `TMPDIR` is resolved
+through symlinks and must remain at or below `$PREFIX/tmp`; it is validated
+before `mkdir -p` creates it. Both independent Docker invocations explicitly
+pass the pinned `TERMUX_IMAGE` value into the container.
+
 The assembly stages are:
 
 1. Install and version-check the Termux toolchain: Node 24.22.3, bootstrap

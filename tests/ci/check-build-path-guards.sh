@@ -12,11 +12,11 @@ trap 'rm -rf -- "$TMP"' EXIT
 PREFIX="$TMP/prefix"
 mkdir -p "$PREFIX/tmp"
 
-vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null
+vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp" "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null
 
 rejects() {
   local path="$1"
-  if vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$path" "$path/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
+  if vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp" "$path" "$path/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
     printf 'ERROR: unsafe build path accepted: %s\n' "$path" >&2
     exit 1
   fi
@@ -29,11 +29,16 @@ rejects /tmp
 rejects "$ROOT"
 
 mkdir -p "$TMP/source-root"
-if vscode_bionic_guard_paths "$TMP/source-root" "$TMP/source-root" "$TMP/source-root/tmp/work" "$TMP/source-root/tmp/work/stage" "$TMP/source-root/tmp/out" >/dev/null 2>&1; then
+if vscode_bionic_guard_paths "$TMP/source-root" "$TMP/source-root" "$TMP/source-root/tmp" "$TMP/source-root/tmp/work" "$TMP/source-root/tmp/work/stage" "$TMP/source-root/tmp/out" >/dev/null 2>&1; then
   echo 'ERROR: build path containing the source tree was accepted' >&2
   exit 1
 fi
 
 ln -s /etc "$PREFIX/tmp/escape"
-rejects "$PREFIX/tmp/escape/build"
-printf '%s\n' 'PASS: build path guard accepts only isolated PREFIX/tmp paths and rejects system/source paths and symlink escapes'
+if vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp/escape" "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
+  echo "ERROR: symlink-escaped TMPDIR was accepted" >&2; exit 1
+fi
+if vscode_bionic_guard_paths "$ROOT" "$PREFIX" /tmp "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
+  echo "ERROR: external TMPDIR was accepted" >&2; exit 1
+fi
+printf "%s\n" "PASS: TMPDIR and build paths stay inside isolated PREFIX/tmp; system/source paths and symlink escapes are rejected"

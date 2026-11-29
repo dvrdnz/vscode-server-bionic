@@ -6,6 +6,12 @@ TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
 
 LOCK="$ROOT/ci/toolchain.lock.json"
+vscode_bionic_verify_toolchain_lock "$LOCK"
+cp "$LOCK" "$TMP/tampered.json"
+printf "\nnot-json\n" >> "$TMP/tampered.json"
+if vscode_bionic_verify_toolchain_lock "$TMP/tampered.json" >/dev/null 2>&1; then
+  echo "ERROR: modified toolchain lock passed byte-integrity verification" >&2; exit 1
+fi
 EXPECTED_IMAGE='termux/termux-docker:aarch64'
 EXPECTED_DIGEST='sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a'
 EXPECTED_STD='1.100.0-1'

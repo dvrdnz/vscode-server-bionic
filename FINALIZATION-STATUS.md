@@ -39,6 +39,11 @@ validation.
 - A separate regression test runs the early lock reader with Python absent and
   rejects duplicate, missing, escaped and nested lock values.
 
+- The complete `ci/toolchain.lock.json` byte sequence is SHA-256-pinned and
+  checked before package operations. `TMPDIR` is canonicalized and constrained
+  to `PREFIX/tmp` before it is created. Regression tests cover tampered lock
+  content, external TMPDIR values, symlink escapes, and both Docker environment
+  handoffs.
 ## Still open
 
 - The full assembly has not been rerun from its beginning after the Rust
