@@ -78,6 +78,7 @@ jobs:
               rm -rf "$TERMUX_WORK/source"
               mkdir -p "$TERMUX_WORK/source" "$TERMUX_WORK/out"
               cp -a /workspace/. "$TERMUX_WORK/source/"
+              TMPDIR="$TERMUX_WORK/tmp" \
               WORK_DIR="$TERMUX_WORK/build" \
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
@@ -104,6 +105,7 @@ jobs:
               rm -rf "$TERMUX_WORK/source"
               mkdir -p "$TERMUX_WORK/source" "$TERMUX_WORK/out"
               cp -a /workspace/. "$TERMUX_WORK/source/"
+              TMPDIR="$TERMUX_WORK/tmp" \
               WORK_DIR="$TERMUX_WORK/build" \
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
