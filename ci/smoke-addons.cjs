@@ -3,12 +3,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const pty = require('node-pty');
-const parcel = require('@parcel/watcher');
-const watchdog = require('@vscode/native-watchdog');
-const sqlite3 = require('@vscode/sqlite3');
-const spdlog = require('@vscode/spdlog');
-const vsda = require('vsda');
+const { createRequire } = require('node:module');
+const serverRequire = createRequire(
+  path.join(process.cwd(), 'package.json')
+);
+const pty = serverRequire('node-pty');
+const parcel = serverRequire('@parcel/watcher');
+const watchdog = serverRequire('@vscode/native-watchdog');
+const sqlite3 = serverRequire('@vscode/sqlite3');
+const spdlog = serverRequire('@vscode/spdlog');
+const vsda = serverRequire('vsda');
 
 async function main() {
   assert.equal(typeof parcel.subscribe, 'function', 'parcel subscribe export');
