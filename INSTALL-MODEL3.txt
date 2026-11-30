@@ -1,0 +1,28 @@
+Bionic Model 3 — consolidated candidate
+
+The candidate already contains the Model 3 integration. Do not rerun the old
+preparation migration. The build pipeline applies, in order:
+
+  1. Upstream extraction and exact-byte server-main patches.
+  2. Bionic extension-signature policy: `verify()` returns the documented
+     not-executed result; `extensions.verifySignature` defaults to false.
+  3. Exact GitHub Copilot extension exclusion.
+  4. Native ELF policy in explicit bootstrap mode; no unresolved or conditional
+     ELF dispositions are permitted.
+  5. Removal and absence verification of the complete `@vscode/vsce-sign`
+     package after its ELF is removed by the native policy.
+  6. Native addon builds and replacement verification.
+
+Run the CI validation commands:
+
+  python3 tools/validate_manifests.py
+  python3 -m unittest discover -s tests -v
+  bash tests/ci/check-bionic-extension-signatures.sh
+  bash tests/ci/check-bionic-extension-exclusions.sh
+  bash tests/ci/check-native-artifact-policy.sh
+  bash tests/ci/check-model3-contract.sh
+  bash tests/ci/check-pipeline-contract.sh
+
+No extension-signing or publisher-certificate requirement is imposed in the
+Bionic profile. The release gate remains closed until all seven native-addon
+output hashes are pinned and full CI/device verification is complete.

@@ -68,6 +68,16 @@
       "source_revision": null,
       "source_revision_status": "tracked in repository; bind to CI checkout commit",
       "status": "output-hash-pending-first-CI-build"
+    },
+    {
+      "name": "kerberos",
+      "version": "2.1.1",
+      "artifact": "node_modules/kerberos/build/Release/kerberos.node",
+      "artifact_kind": "server-tree-target",
+      "sha256": null,
+      "source_type": "npm",
+      "source_ref": "kerberos",
+      "status": "output-hash-pending-first-CI-build"
     }
   ]
 }

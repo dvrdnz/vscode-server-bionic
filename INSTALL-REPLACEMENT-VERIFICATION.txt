@@ -1,0 +1,22 @@
+Native artifact replacement and bootstrap verification
+
+The native-artifact policy uses structured replacement records with pinned
+upstream SHA-256 values. The verifier checks that each replacement exists under
+the payload root, is an ELF of the declared architecture, and differs from the
+upstream artifact. This does not by itself prove Bionic ABI compatibility; the
+complete ELF audit and target-device tests remain mandatory.
+
+The current policy has no unresolved or conditional ELF dispositions. The
+`vsce-sign` binary is removed because Bionic Model 3 permanently disables its
+only consumer, extension signature verification, and removes the package.
+
+Bootstrap mode is explicit:
+
+  --apply --bootstrap
+  --verify-replacements --bootstrap
+
+It permits a non-release payload only when every ELF disposition is resolved.
+It does not set `release_ready=true`. Normal release verification still rejects
+a manifest whose `release_ready` flag is false. That flag remains false until
+all seven native-addon output hashes have been produced, reviewed and pinned,
+and the required integration/device gates have passed.

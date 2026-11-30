@@ -40,7 +40,7 @@ mkdir -p "$TMPDIR"
 need pkg
 log 'Install Termux build dependencies'
 pkg update -y
-pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk
+pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 libc++
 need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys
@@ -62,6 +62,7 @@ SERVER_ARCHIVE_SHA_EXPECTED="$(get_toolchain server_archive sha256)"
 NODE_VERSION="$(get_toolchain termux_packages nodejs-lts)"
 ICU_VERSION="$(get_toolchain termux_packages libicu)"
 NPM_BOOTSTRAP_VERSION="$(get_toolchain termux_packages npm)"
+KRB5_VERSION="$(get_toolchain termux_packages krb5)"
 CLANG_VERSION="$(get_toolchain build_tools clang)"
 RUST_VERSION="$(get_toolchain build_tools rustc)"
 PYTHON_VERSION="$(get_toolchain build_tools python)"
@@ -99,6 +100,7 @@ log 'Check pinned Termux toolchain'
 [[ "$(npm --version)" == "$NPM_BOOTSTRAP_VERSION" ]] || fail "npm bootstrap must be $NPM_BOOTSTRAP_VERSION, got $(npm --version)"
 [[ "$(dpkg-query -W -f='${Version}' nodejs-lts)" == "$NODE_VERSION" ]] || fail 'nodejs-lts package version mismatch'
 [[ "$(dpkg-query -W -f='${Version}' libicu)" == "$ICU_VERSION" ]] || fail 'libicu package version mismatch'
+[[ "$(dpkg-query -W -f='${Version}' krb5)" == "$KRB5_VERSION" ]] || fail 'krb5 package version mismatch'
 [[ "$(rustc --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "rustc must be $RUST_VERSION"
 [[ "$(cargo --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "cargo must be $RUST_VERSION"
 [[ "$(dpkg-query -W -f='${Version}' rust-std-aarch64-linux-android)" == "$RUST_STD_ANDROID_VERSION" ]] || fail "rust-std-aarch64-linux-android must be $RUST_STD_ANDROID_VERSION"
@@ -203,6 +205,7 @@ shutil.copytree(server,dest,symlinks=True)
 print(f'SERVER_ARCHIVE_OK version={version} commit={commit}')
 PY
 
+
 log 'Apply exact-byte VS Code patches'
 PATCH_STAGING="$WORK/patched-server-files"
 python3 "$ROOT/tools/apply_patches.py" \
@@ -212,8 +215,29 @@ python3 "$ROOT/tools/apply_patches.py" \
   --repo-root "$ROOT" \
   --staging-dir "$PATCH_STAGING"
 cp -a "$PATCH_STAGING/." "$PAYLOAD/server/"
+log 'Disable extension signature verification for the Bionic profile'
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$PAYLOAD/server" --apply
+log 'Exclude GitHub Copilot from the Bionic Model 3 server profile'
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --apply
+log 'Verify Bionic extension exclusions'
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify
+log 'Enforce the upstream native ELF artifact policy'
+python3 "$ROOT/ci/native-artifact-policy.py" \
+  "$PAYLOAD/server" \
+  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
+  --exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --apply --bootstrap
+log 'Remove the unused vsce-sign package after disabling its only consumer'
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$PAYLOAD/server" --remove-package
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$PAYLOAD/server" --verify
 
-log 'Build the five upstream native addons'
+log 'Build the upstream native addons'
 python3 - "$ROOT" <<'PY' > "$WORK/addons.tsv"
 import json,pathlib,sys
 root=pathlib.Path(sys.argv[1])
@@ -299,11 +323,25 @@ PY
   fi
 
   [[ -f "$source/binding.gyp" ]] || fail "$name source has no binding.gyp"
-  if [[ "$name" == "@vscode/sqlite3" ]]; then
-    (cd "$source" && NODE_PATH="$NPM_CLI/node_modules" node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
-  else
-    (cd "$source" && node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
-  fi
+  gyp_args=(--nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
+  case "$name" in
+    "@vscode/sqlite3")
+      (cd "$source" && NODE_PATH="$NPM_CLI/node_modules" node "$NODE_GYP" rebuild "${gyp_args[@]}")
+      ;;
+    "kerberos")
+      # Link mode, not runtime-loading mode. In runtime-loading mode the addon
+      # hardcodes the library names "libgssapi_krb5.so.2", "libkrb5.so.3" and
+      # "libcom_err.so.2" and dlopens them at load time. Termux ships MIT krb5
+      # 1.22.3 with libcom_err.so.3, so that name does not exist there and the
+      # addon would fail to load. Link mode lets the linker record the SONAMEs
+      # of the libraries actually used, which keeps the addon loadable on
+      # Bionic and leaves the transitive com_err dependency to the loader.
+      (cd "$source" && node "$NODE_GYP" rebuild "${gyp_args[@]}" --kerberos_use_rtld=false)
+      ;;
+    *)
+      (cd "$source" && node "$NODE_GYP" rebuild "${gyp_args[@]}")
+      ;;
+  esac
   filename="${artifact##*/}"
   built="$source/build/Release/$filename"
   [[ -f "$built" ]] || fail "$name did not produce $built"
@@ -312,6 +350,33 @@ PY
   install -m 0755 "$built" "$target"
   printf 'ADDON_BUILT %s %s\n' "$name" "$(sha256sum "$target" | awk '{print $1}')"
 done < "$WORK/addons.tsv"
+
+log 'Verify the Bionic kerberos addon and drop the upstream glibc copy'
+KERBEROS_ADDON="$PAYLOAD/server/node_modules/kerberos/build/Release/kerberos.node"
+[[ -f "$KERBEROS_ADDON" ]] || fail 'kerberos addon missing from the staged server tree'
+if readelf --version-info "$KERBEROS_ADDON" 2>/dev/null | grep -q 'GLIBC_'; then
+  fail 'kerberos addon contains glibc symbol versions'
+fi
+# Every library the addon needs must be resolvable on the device: either a
+# Bionic system library or a shared object provided by the Termux prefix.
+kerberos_needed="$(readelf -d "$KERBEROS_ADDON" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')"
+[[ -n "$kerberos_needed" ]] || fail 'kerberos addon declares no dynamic dependencies'
+for library in $kerberos_needed; do
+  case "$library" in
+    libc.so|libm.so|libdl.so) continue ;;
+  esac
+  [[ -e "$TERMUX_PREFIX/lib/$library" ]] ||
+    fail "kerberos addon requires a library the Termux prefix does not provide: $library"
+done
+printf 'KERBEROS_NEEDED %s\n' "$kerberos_needed"
+KERBEROS_OBJTARGET="$PAYLOAD/server/node_modules/kerberos/build/Release/obj.target/kerberos.node"
+if [[ -e "$KERBEROS_OBJTARGET" ]]; then
+  rm -f "$KERBEROS_OBJTARGET"
+  printf 'REMOVED_UPSTREAM_GLIBC_ARTIFACT %s\n' "$KERBEROS_OBJTARGET"
+fi
+for soname in libgssapi_krb5.so.2 libkrb5.so.3; do
+  [[ -e "$TERMUX_PREFIX/lib/$soname" ]] || fail "Termux krb5 runtime library missing: $soname"
+done
 
 log 'Build Rust vsda N-API adapter'
 VSDA_ROOT="$ROOT/native/vsda-rs"
@@ -353,6 +418,17 @@ install -m 0644 "$ROOT/runtime/platform-linux-quiet.cjs" "$PAYLOAD/runtime/platf
 rm -f "$PAYLOAD/server/node"
 ln -s ../runtime/bin/node "$PAYLOAD/server/node"
 
+log 'Verify every policy-declared Bionic replacement in the final server payload'
+replacement_verify_args=(--verify-replacements)
+if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then
+  replacement_verify_args+=(--bootstrap)
+fi
+python3 "$ROOT/ci/native-artifact-policy.py" \
+  "$PAYLOAD/server" \
+  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
+  --replacement-root "$PAYLOAD" \
+  "${replacement_verify_args[@]}"
+
 log 'Ensure parcel watcher resolves the locally built Bionic module'
 for libc_variant in glibc musl; do
   optional_package="$PAYLOAD/server/node_modules/@parcel/watcher-linux-arm64-$libc_variant"
@@ -361,14 +437,6 @@ for libc_variant in glibc musl; do
     printf 'REMOVED_INCOMPATIBLE_PARCEL_PREBUILD %s\n' "$libc_variant"
   fi
 done
-
-log 'Remove the non-target x64 tgrep binary from the ARM64 Copilot SDK package'
-COPILOT_TGREP_X64="$PAYLOAD/server/node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep"
-[[ -f "$COPILOT_TGREP_X64" ]] || fail "expected upstream x64 tgrep binary missing: $COPILOT_TGREP_X64"
-copilot_tgrep_header="$(readelf -h "$COPILOT_TGREP_X64")"
-grep -q 'Machine:.*X86-64' <<<"$copilot_tgrep_header" || fail "unexpected architecture for bundled x64 tgrep: $COPILOT_TGREP_X64"
-rm -f "$COPILOT_TGREP_X64"
-printf 'REMOVED_NON_TARGET_BINARY %s\n' "$COPILOT_TGREP_X64"
 
 log 'Run addon smoke tests with the staged Node and ICU libraries'
 (cd "$PAYLOAD/server" && \
@@ -389,6 +457,12 @@ find "$PAYLOAD" -type f -print0 | while IFS= read -r -d '' elf; do
   if readelf -d "$elf" 2>/dev/null | grep -E 'libc\.so\.6|libstdc\+\+\.so\.6|ld-linux' >/dev/null; then fail "glibc dependency found in $elf"; fi
   printf 'ELF_OK %s\n' "$elf"
 done
+
+log 'Final verification: excluded extensions are absent from the packaged server'
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify
 
 log 'Build the actual installable Termux .deb'
 BOOTSTRAP_SUFFIX=
@@ -452,6 +526,9 @@ SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
   printf 'runtime_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/runtime.json" | awk '{print $1}')"
   printf 'addons_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/addons.json" | awk '{print $1}')"
   printf 'patches_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/patches.json" | awk '{print $1}')"
+  printf 'bionic_extension_exclusions_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/bionic-extension-exclusions.json" | awk '{print $1}')"
+  printf 'extension_signature_policy_sha256=%s\n' "$(sha256sum "$ROOT/ci/bionic-extension-signatures.py" | awk '{print $1}')"
+  printf 'native_artifact_policy_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/native-artifacts.json" | awk '{print $1}')"
   printf 'toolchain_lock_sha256=%s\n' "$(sha256sum "$TOOLCHAIN_LOCK" | awk '{print $1}')"
   printf '\n[runtime_libraries]\n'
   python3 - "$ROOT/runtime/manifest/runtime.json" "$PAYLOAD/runtime/lib" <<'PY'

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "profile": "termux-bionic-aarch64",
+  "upstream": {
+    "version": "1.148.0",
+    "commit": "661626d0e72f97806550790a98fb87116c9db825"
+  },
+  "exclusions": [
+    {
+      "extension_id": "GitHub.copilot-chat",
+      "publisher": "GitHub",
+      "name": "copilot-chat",
+      "path": "extensions/copilot",
+      "action": "remove",
+      "reason": "Model 3 excludes GitHub Copilot and its separate native SDK from the Bionic server profile; its upstream ARM64 native addons require GLIBC."
+    }
+  ]
+}

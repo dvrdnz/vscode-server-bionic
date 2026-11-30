@@ -58,7 +58,7 @@ if mode == "bootstrap":
     if len(pending) != len(addons) or any(a.get("status") != "output-hash-pending-first-CI-build" for a in pending):
         raise SystemExit("bootstrap requires every addon hash to be explicitly pending")
 elif pending:
-    raise SystemExit("release packaging requires all six addon output hashes to be pinned")
+    raise SystemExit("release packaging requires all addon output hashes to be pinned")
 runtime=runtime_doc['runtime']
 shim=runtime_doc['platform_shim']
 shim_path=payload/shim['artifact']
@@ -115,7 +115,7 @@ expected_commit=next(iter(expected_commits))
 expected_version=next(iter(expected_versions))
 if product.get('commit') != expected_commit or product.get('version') != expected_version:
     raise SystemExit(f'VS Code Server identity mismatch: expected {expected_version}/{expected_commit}, got {product.get("version")!r}/{product.get("commit")!r}')
-print('Staged runtime, six native module files, addon hash mode, patch descriptors and server commit verified.')
+print('Staged runtime, {} native module files, addon hash mode, patch descriptors and server commit verified.'.format(len(addons)))
 PY
 
 mkdir -p "$OUT"

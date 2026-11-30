@@ -18,6 +18,7 @@ FILES = (
     "runtime/manifest/runtime.json",
     "runtime/manifest/addons.json",
     "runtime/manifest/patches.json",
+    "runtime/manifest/bionic-extension-exclusions.json",
     "ci/toolchain.lock.json",
 )
 
@@ -301,7 +302,7 @@ def validate_patches(document: dict) -> None:
         label = f"patches.json.patches[{index}]"
         patch = require_object(raw, label)
 
-        for field in ("id", "target"):
+        for field in ("id",):
             require_string(patch.get(field), f"{label}.{field}")
 
         validate_relative_path(patch.get("file"), f"{label}.file")
@@ -319,6 +320,35 @@ def validate_patches(document: dict) -> None:
 
     if len(target_commits) != 1 or len(target_versions) != 1:
         fail("patches.json: all patches must target exactly one server commit and version")
+
+
+
+def validate_bionic_extension_exclusions(document: dict) -> None:
+    if document.get("profile") != "termux-bionic-aarch64":
+        fail("bionic-extension-exclusions.json.profile: unexpected target profile")
+    upstream = require_object(document.get("upstream"), "bionic-extension-exclusions.json.upstream")
+    if upstream != {"version": "1.148.0", "commit": "661626d0e72f97806550790a98fb87116c9db825"}:
+        fail("bionic-extension-exclusions.json.upstream: unexpected version or commit")
+    exclusions = require_list(document, "exclusions", "bionic-extension-exclusions.json")
+    if len(exclusions) != 1:
+        fail("bionic-extension-exclusions.json: exactly one reviewed exclusion is required")
+    item = require_object(exclusions[0], "bionic-extension-exclusions.json.exclusions[0]")
+    expected = {
+        "extension_id": "GitHub.copilot-chat",
+        "publisher": "GitHub",
+        "name": "copilot-chat",
+        "path": "extensions/copilot",
+        "action": "remove",
+    }
+    for key, value in expected.items():
+        if item.get(key) != value:
+            fail(f"bionic-extension-exclusions.json: unexpected {key}")
+    validate_relative_path(item.get("path"), "bionic-extension-exclusions.json.exclusions[0].path")
+    reason = require_string(item.get("reason"), "bionic-extension-exclusions.json.exclusions[0].reason")
+    if len(reason.strip()) < 20:
+        fail("bionic-extension-exclusions.json: exclusion reason is too short")
+    if set(item) != set(expected) | {"reason"}:
+        fail("bionic-extension-exclusions.json: unexpected exclusion fields")
 
 
 def validate_toolchain(document: dict) -> None:
@@ -379,6 +409,7 @@ def validate() -> None:
     validate_runtime(documents["runtime/manifest/runtime.json"])
     validate_addons(documents["runtime/manifest/addons.json"], lock)
     validate_patches(documents["runtime/manifest/patches.json"])
+    validate_bionic_extension_exclusions(documents["runtime/manifest/bionic-extension-exclusions.json"])
     validate_toolchain(documents["ci/toolchain.lock.json"])
 
     runtime_doc = documents["runtime/manifest/runtime.json"]
@@ -391,7 +422,7 @@ def validate() -> None:
 
     print(f"Validated {len(FILES)} JSON manifests.")
     print("Git commits and npm SHA-512 integrity metadata: valid.")
-    print("Runtime, addon and patch structures: valid.")
+    print("Runtime, addon, patch and Bionic extension exclusion structures: valid.")
     print("No downloads, builds or device tests performed.")
 
 

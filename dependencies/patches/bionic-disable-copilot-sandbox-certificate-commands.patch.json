@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "bionic-disable-copilot-sandbox-certificate-commands",
+  "target": {
+    "product": "VS Code Server",
+    "version": "1.148.0",
+    "commit": "661626d0e72f97806550790a98fb87116c9db825"
+  },
+  "target_file": "out/server-main.js",
+  "operation": "exact_byte_replacement",
+  "base_provenance": "verified_upstream",
+  "expected_source_sha256": "8487d8b8067c06bc09ba57f991250dc5fe173dfff37914681819b6a55454d8dd",
+  "expected_result_sha256": "fc95ac71ee313dce4278f1e5866c022749735d4a9d96d354c42126cc60a8c800",
+  "expected_occurrences": 1,
+  "find": "async function Lj(r,t){if(r!==\"create\"&&r!==\"trust\"&&r!==\"remove\"&&r!==\"status\")throw new Error(d(2349,null));if(r===\"trust\"&&!t)throw new Error(d(2347,null));if(r===\"remove\"&&!t)throw new Error(d(2350,null));let e=zn(tI(nT.homedir(),process.env));console.error(d(2348,null,e));let{runtimePath:n}=await OU(_U()),o=new le;try{let i=o.add(new hl(o.add(new wu(4)))),s=new Eu(i),a=new Mj({runtime:_j.forSpawnedStdio({path:n,baseDirectory:e,workingDirectory:nT.homedir()}),mode:\"empty\",github:{useLoggedInUser:!1}});return await FU(r,a,s,l=>console.log(l))}catch(i){return console.error(Ie(i)),1}finally{o.dispose()}}",
+  "replace": "async function Lj(r,t){console.error(\"Copilot sandbox certificate commands are disabled in the Bionic server profile\");return 1}",
+  "description": "Return a clear nonzero status before resolving or launching the Microsoft Copilot SDK runtime."
+}

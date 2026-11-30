@@ -13,6 +13,14 @@ validation.
   official archive.
 - All five upstream native addon builds completed on Termux AArch64. Their
   output hashes were emitted by the local build.
+- The `kerberos` addon was added as a sixth upstream source after that run. It
+  is built in link mode (`--kerberos_use_rtld=false`) so that the linker
+  records the SONAMEs of the MIT krb5 libraries the target provides. The
+  upstream runtime-loading mode hardcodes `libcom_err.so.2`, which the Termux
+  `krb5` package does not ship, and would make the addon fail to load. The
+  Termux `krb5` package supplies the build headers, the runtime libraries and
+  the client configuration, and is now a declared package dependency. The
+  addon has not yet been produced by a CI run or loaded on the device.
 - The Rust `vsda` crate passed four unit tests; the release CLI built; the N-API
   feature passed `cargo check` and release compilation.
 - The resulting `vsda.node` was ELF64 AArch64 Android API 24. Its SHA-256 was
@@ -54,10 +62,29 @@ validation.
 - The corrected CI workflow has not yet completed a full Termux build.
 - No installable `.deb`, successful package install/remove test, or two-build
   reproducibility comparison is available.
-- The six addon output hashes remain pending review and promotion into
+- The seven addon output hashes remain pending review and promotion into
   `runtime/manifest/addons.json`.
 - Extension installation, debugger integration, restart persistence, and
   long-duration stability remain unverified.
 
 This repository state is not a release. Do not install or publish a `.deb`
 until the complete CI, package, and release gates pass.
+
+
+## Finalization update — 2026-11-30
+
+- Permanently disabled VSIX signature verification in the Bionic profile. The
+  compiled signature service's `verify()` method is patched to return the
+  documented not-executed result before lazy-loading `@vscode/vsce-sign`.
+- Changed the `extensions.verifySignature` workbench schema default to `false`.
+- Changed the `vsce-sign` ELF disposition from `unresolved` to `remove`; assembly
+  removes the ELF through the native-artifact policy and then removes the complete
+  `@vscode/vsce-sign` package after verifying package identity and consumer patch.
+- Added regression coverage for the signature patch, package identity guard,
+  exact package absence, and bootstrap/release policy separation.
+- The policy now has zero `unresolved` or `conditional` ELF dispositions. Its
+  `release_ready` flag deliberately remains false: all seven addon output hashes
+  are pending, and this final source snapshot has not completed a fresh Termux
+  AArch64 CI build or device integration test.
+- The compiled-bundle transformation is tested with a representative fixture;
+  its application to the exact upstream archive remains to be confirmed by CI.

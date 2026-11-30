@@ -24,11 +24,11 @@ jobs:
       - name: Run patch application tests
         run: python3 -m unittest discover -s tests -v
       - name: Check Python syntax
-        run: python3 -m py_compile ci/extract-server.py tools/apply_patches.py tools/validate_manifests.py
+        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py tools/apply_patches.py tools/validate_manifests.py
       - name: Check Node smoke-test syntax
         run: node --check ci/smoke-addons.cjs
       - name: Check shell syntax
-        run: bash -n ci/assemble-termux-runtime.sh ci/build-path-guards.sh ci/toolchain-lock.sh tests/ci/check-build-path-guards.sh tests/ci/check-container-guard.sh tests/ci/check-toolchain-bootstrap.sh tests/ci/check-pipeline-contract.sh packaging/build-deb.sh tools/check-termux-deb-prefix.sh tests/packaging/check-build-deb-fails-closed.sh tests/packaging/check-termux-prefix-layout.sh
+        run: bash -n ci/assemble-termux-runtime.sh ci/build-path-guards.sh ci/toolchain-lock.sh tests/ci/check-build-path-guards.sh tests/ci/check-container-guard.sh tests/ci/check-toolchain-bootstrap.sh tests/ci/check-native-artifact-policy.sh tests/ci/check-bionic-extension-signatures.sh tests/ci/check-bionic-extension-exclusions.sh tests/ci/check-model3-contract.sh tests/ci/check-pipeline-contract.sh packaging/build-deb.sh tools/check-termux-deb-prefix.sh tests/packaging/check-build-deb-fails-closed.sh tests/packaging/check-termux-prefix-layout.sh
       - name: Check Termux maintainer script syntax
         run: sh -n packaging/termux/code-server-bionic packaging/termux/server-node packaging/termux/postinst packaging/termux/prerm packaging/termux/postrm
       - name: Check package fail-closed behavior
@@ -39,6 +39,14 @@ jobs:
         run: bash tests/ci/check-container-guard.sh
       - name: Check Python-free Termux bootstrap preflight
         run: bash tests/ci/check-toolchain-bootstrap.sh
+      - name: Check native artifact policy executor
+        run: bash tests/ci/check-native-artifact-policy.sh
+      - name: Check Bionic extension exclusions
+        run: bash tests/ci/check-bionic-extension-exclusions.sh
+      - name: Check Bionic extension signature policy
+        run: bash tests/ci/check-bionic-extension-signatures.sh
+      - name: Check Model 3 integration contract
+        run: bash tests/ci/check-model3-contract.sh
       - name: Check end-to-end pipeline contracts
         run: bash tests/ci/check-pipeline-contract.sh
       - name: Check Termux package prefix layout

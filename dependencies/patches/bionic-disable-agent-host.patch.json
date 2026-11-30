@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "bionic-disable-agent-host",
+  "target": {
+    "product": "VS Code Server",
+    "version": "1.148.0",
+    "commit": "661626d0e72f97806550790a98fb87116c9db825"
+  },
+  "target_file": "out/server-main.js",
+  "operation": "exact_byte_replacement",
+  "base_provenance": "verified_upstream",
+  "expected_source_sha256": "2f7412b46235c407fdce75bf64f8d72b9931d2d4a492e4b528b47dab0ddfa52b",
+  "expected_result_sha256": "8487d8b8067c06bc09ba57f991250dc5fe173dfff37914681819b6a55454d8dd",
+  "expected_occurrences": 1,
+  "find": "ensureStarted(){if(this._shuttingDown||this._store.isDisposed)return Promise.reject(new Error(\"Server Agent Host manager is shutting down.\"));if(!this._startPromise){let e=this._start();this._startPromise=e,e.catch(()=>{this._startPromise===e&&(this._startPromise=void 0)})}return this._startPromise}",
+  "replace": "ensureStarted(){return Promise.reject(new Error(\"Agent Host is disabled in the Bionic server profile.\"))}",
+  "description": "Prevent server-managed Agent Host startup and all lazy Agent Host requests in the Bionic profile."
+}

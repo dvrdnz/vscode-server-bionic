@@ -14,6 +14,12 @@ Third-party source dependencies are recorded in
 Tags alone are not immutable pins. A tag may be recorded for readability,
 but the full commit ID is authoritative.
 
+Sources that are distributed only as npm packages, such as `node-pty` and
+`kerberos`, are pinned by the SHA-512 SRI of the exact tarball instead of a
+Git commit, because the npm artifact is the only authoritative input. Their
+build-time header dependency is pinned separately in
+`ci/toolchain.lock.json`.
+
 ## Fork policy
 
 Do not maintain permanent forks of upstream projects while their source can

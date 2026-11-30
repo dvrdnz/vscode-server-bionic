@@ -27,6 +27,17 @@ A development test copy has demonstrated:
 
 - Node.js 24.22.3 running on Android Bionic.
 - Five upstream native addons built and loaded on-device.
+- The build now includes a sixth upstream native addon, `kerberos`, compiled
+  from pinned source in link mode; its first Bionic build and device check
+  remain pending.
+- The Bionic profile does not require signed or certified extensions. The
+  signature-verification service returns the upstream documented
+  "not-executed" result, the UI setting defaults to `false`, and the
+  `@vscode/vsce-sign` package is removed from the payload. Unsigned VSIX files
+  are therefore not rejected for lacking a signature.
+- The native ELF policy has no remaining `unresolved` dispositions. The release
+  gate remains closed because all seven native-addon output hashes are pending
+  and the final Termux/Remote-SSH device validation has not been run.
 - VS Code Server 1.148.0 startup and Remote-SSH connection.
 - Interactive remote terminals, remote file editing, and live file watching
   in a smaller workspace.
@@ -50,6 +61,11 @@ Actions build. No installable `.deb` or reproducibility result is available.
 ## Compatibility and limitations
 
 The currently verified target is Android/Termux AArch64.
+
+Kerberos and Negotiate proxy authentication depend on the Termux `krb5`
+package, which the installed package now declares as a dependency. MIT krb5
+reads its client configuration from `$PREFIX/etc/krb5.conf`, because
+`/etc/krb5.conf` does not exist on Android.
 
 File watching can reach inotify limits in large workspaces. Extension
 installation, debugger integration, long-term stability, and package

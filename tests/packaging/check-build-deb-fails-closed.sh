@@ -16,7 +16,7 @@ if ADDON_HASH_MODE=release PACKAGE_VERSION=1.148.0-1 STAGE_ROOT="$TMP/stage" OUT
   echo 'ERROR: release mode accepted pending addon hashes' >&2
   exit 1
 fi
-grep -q 'release packaging requires all six addon output hashes to be pinned' "$TMP/release.log" || {
+grep -q 'release packaging requires all addon output hashes to be pinned' "$TMP/release.log" || {
   cat "$TMP/release.log" >&2
   echo 'ERROR: release mode failed for an unexpected reason' >&2
   exit 1

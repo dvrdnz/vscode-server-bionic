@@ -73,6 +73,7 @@
     "openssl",
     "c-ares",
     "libsqlite",
-    "zlib"
+    "zlib",
+    "krb5"
   ]
 }

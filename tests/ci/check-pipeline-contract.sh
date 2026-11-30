@@ -89,16 +89,57 @@ image_restore_count="$(grep -Fc -- 'TERMUX_IMAGE="$1"' "$WORKFLOW")"
   echo "ERROR: both Docker login shells must restore TERMUX_IMAGE from the explicit positional argument (args=$image_arg_count restores=$image_restore_count)" >&2
   exit 1
 }
-grep -Fq 'COPILOT_TGREP_X64="$PAYLOAD/server/node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep"' "$ASSEMBLY" || {
-  echo 'ERROR: ARM64 Copilot SDK x64 binary exclusion is missing' >&2; exit 1;
+extract_line="$(grep -nF 'python3 "$ROOT/ci/extract-server.py"' "$ASSEMBLY" | cut -d: -f1)"
+patch_line="$(grep -nF "log 'Apply exact-byte VS Code patches'" "$ASSEMBLY" | cut -d: -f1)"
+patch_copy_line="$(grep -nF 'cp -a "$PATCH_STAGING/." "$PAYLOAD/server/"' "$ASSEMBLY" | cut -d: -f1)"
+signature_disable_line="$(grep -nF 'bionic-extension-signatures.py" "$PAYLOAD/server" --apply' "$ASSEMBLY" | cut -d: -f1)"
+extension_exclusion_line="$(grep -nF 'python3 "$ROOT/ci/bionic-extension-exclusions.py"' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+policy_apply_line="$(grep -nF 'python3 "$ROOT/ci/native-artifact-policy.py"' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+vsce_package_remove_line="$(grep -nF 'bionic-extension-signatures.py" "$PAYLOAD/server" --remove-package' "$ASSEMBLY" | cut -d: -f1)"
+addons_line="$(grep -nF "log 'Build the upstream native addons'" "$ASSEMBLY" | cut -d: -f1)"
+[[ -n "$extract_line" && -n "$patch_line" && -n "$patch_copy_line" && -n "$signature_disable_line" && -n "$extension_exclusion_line" && -n "$policy_apply_line" && -n "$vsce_package_remove_line" && -n "$addons_line" && "$extract_line" -lt "$patch_line" && "$patch_line" -lt "$patch_copy_line" && "$patch_copy_line" -lt "$signature_disable_line" && "$signature_disable_line" -lt "$extension_exclusion_line" && "$extension_exclusion_line" -lt "$policy_apply_line" && "$policy_apply_line" -lt "$vsce_package_remove_line" && "$vsce_package_remove_line" -lt "$addons_line" ]] || {
+  echo 'ERROR: required order is extraction, exact patches, signature bypass, extension exclusion, ELF policy, vsce-sign package removal, addon builds' >&2; exit 1;
 }
-grep -Fq 'readelf -h "$COPILOT_TGREP_X64"' "$ASSEMBLY" || {
-  echo 'ERROR: x64 binary architecture is not verified before removal' >&2; exit 1;
+grep -Fq -- '--apply --bootstrap' "$ASSEMBLY" || { echo 'ERROR: native artifact policy does not run in explicit bootstrap mode' >&2; exit 1; }
+grep -Fq -- '--exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json"' "$ASSEMBLY" || { echo 'ERROR: native artifact policy is not bound to the reviewed extension exclusion manifest' >&2; exit 1; }
+grep -Fq 'runtime/manifest/bionic-extension-exclusions.json' "$ASSEMBLY" || { echo 'ERROR: assembly does not consume the Bionic extension exclusion manifest' >&2; exit 1; }
+verify_exclusion_count="$(grep -Ec '^[[:space:]]+--verify$' "$ASSEMBLY")"
+[[ "$verify_exclusion_count" -ge 2 ]] || { echo 'ERROR: extension absence is not verified immediately after pruning and before packaging' >&2; exit 1; }
+grep -Fq 'bionic_extension_exclusions_sha256=' "$ASSEMBLY" || { echo 'ERROR: build provenance omits the extension exclusion manifest hash' >&2; exit 1; }
+if grep -Fq 'COPILOT_TGREP_X64=' "$ASSEMBLY"; then
+  echo 'ERROR: legacy one-off x64 tgrep removal remains alongside the policy' >&2; exit 1;
+fi
+grep -Fq -- '--kerberos_use_rtld=false' "$ASSEMBLY" || {
+  echo 'ERROR: kerberos addon is not built in link mode' >&2; exit 1;
 }
-grep -Fq 'rm -f "$COPILOT_TGREP_X64"' "$ASSEMBLY" || {
-  echo 'ERROR: non-target tgrep binary is not removed' >&2; exit 1;
+grep -Fq 'KERBEROS_NEEDED' "$ASSEMBLY" || {
+  echo 'ERROR: kerberos dynamic dependencies are not verified against the Termux prefix' >&2; exit 1;
 }
-grep -Fq "Machine:.*X86-64" "$ASSEMBLY" || {
-  echo 'ERROR: x64 machine check is missing' >&2; exit 1;
+grep -Fq 'REMOVED_UPSTREAM_GLIBC_ARTIFACT' "$ASSEMBLY" || {
+  echo 'ERROR: upstream glibc kerberos copy is not removed from the payload' >&2; exit 1;
 }
-printf '%s\n' 'PASS: submodule, Rust std pin, container guard, bootstrap/release, packaging, sentinel and hash-report contracts'
+grep -Fq 'libgssapi_krb5.so.2' "$ASSEMBLY" || {
+  echo 'ERROR: Termux krb5 runtime libraries are not verified before packaging' >&2; exit 1;
+}
+grep -Fq "serverRequire('kerberos')" "$ROOT/ci/smoke-addons.cjs" || {
+  echo 'ERROR: kerberos is not covered by the addon smoke test' >&2; exit 1;
+}
+grep -Fq '"kerberos"' "$ROOT/dependencies/upstream.lock.json" || {
+  echo 'ERROR: kerberos source is not pinned in the upstream lock' >&2; exit 1;
+}
+grep -Fq '"kerberos"' "$ROOT/ci/toolchain.lock.json" || {
+  echo 'ERROR: kerberos node-addon-api version is not pinned in the toolchain lock' >&2; exit 1;
+}
+grep -Fq '"krb5"' "$ROOT/ci/toolchain.lock.json" || {
+  echo 'ERROR: Termux krb5 package version is not pinned in the toolchain lock' >&2; exit 1;
+}
+grep -Fq '"krb5"' "$ROOT/runtime/manifest/runtime.json" || {
+  echo 'ERROR: krb5 is not declared as an external Termux dependency' >&2; exit 1;
+}
+grep -Fq 'krb5' "$ROOT/packaging/termux/control.in" || {
+  echo 'ERROR: package does not depend on the Termux krb5 package' >&2; exit 1;
+}
+grep -Fq 'KRB5_CONFIG' "$ROOT/packaging/termux/server-node" || {
+  echo 'ERROR: the server launcher does not point MIT krb5 at the Termux configuration' >&2; exit 1;
+}
+printf '%s\n' 'PASS: submodule, Rust std pin, container guard, bootstrap/release, packaging, sentinel, hash-report, signature-policy and kerberos runtime-loading contracts'

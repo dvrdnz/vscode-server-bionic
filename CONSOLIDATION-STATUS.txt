@@ -1,0 +1,67 @@
+BIONIC MODEL 3 CONSOLIDATED CANDIDATE
+Created: 2026-11-30
+Base: bionic-upstream-candidate-20261130-154258.tar.gz
+Base SHA-256: 06c4c5e03c78d102ec4dd6375b8d06ed97b7bcd56b71b0742e38cf3144029246
+
+Integrated state:
+- Existing Model 3 no-Agent-Host consumer patches and integration.
+- Existing Model 3 pipeline-contract correction.
+- bionic-model3-extension-exclusion(1).zip.
+- bionic-model3-copilot-shim-removal(1).zip.
+- Full kerberos-bionic.patch integration (20 files), including its build,
+  dependency locks, package dependency, launcher configuration, smoke test,
+  documentation and pipeline assertions.
+- Two context conflicts in ci/assemble-termux-runtime.sh and
+  tests/ci/check-pipeline-contract.sh were resolved against this candidate.
+- Native artifact policy now declares the upstream kerberos ELF as a
+  structured Bionic replacement, pinned to its verified upstream SHA-256;
+  the intermediate obj.target ELF remains removed by policy.
+
+Kerberos evidence and limits:
+- Upstream archive confirms kerberos@2.1.1 and node-addon-api ^6.1.0.
+- Upstream kerberos.node SHA-256 verified as
+  c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368.
+- Bionic build is configured with --kerberos_use_rtld=false.
+- The actual Termux AArch64 build, addon load on device, and a real
+  Negotiate/Kerberos proxy challenge have NOT been run in this consolidation.
+- kerberos addon output hash remains pending; bootstrap is not a release.
+
+Current finalization:
+- Extension signature verification is permanently disabled in the Bionic profile.
+- `extensions.verifySignature` defaults to false.
+- The `vsce-sign` ELF is disposition `remove`; the entire `@vscode/vsce-sign`
+  package is removed after the exact consumer path is disabled.
+- No native ELF artifact remains `unresolved` or `conditional`.
+- Bootstrap policy mode permits a non-release payload only when every ELF
+  disposition is resolved. Replacement architecture/hash checks still run in
+  bootstrap mode; release verification continues to require `release_ready=true`.
+- `release_ready` remains false because all seven native-addon output hashes are
+  pending and full CI/device validation is incomplete.
+
+Validation performed on this consolidated source tree:
+- python3 tools/validate_manifests.py: PASS
+- bash tests/ci/check-bionic-extension-exclusions.sh: PASS
+- bash tests/ci/check-model3-contract.sh: PASS
+- bash tests/ci/check-native-artifact-policy.sh: PASS
+- bash tests/ci/check-pipeline-contract.sh: PASS
+- bash tests/packaging/check-build-deb-fails-closed.sh: PASS
+- python3 -m unittest discover -s tests -v: 9/9 PASS
+- Shell syntax checks and whitespace checks: see validation record from build.
+
+Not performed:
+- No AArch64/Termux build, device test, or release run.
+- No Kerberos Negotiate proxy challenge test.
+- No actual upstream archive run has yet exercised the new signature-service
+  transformation against the compiled VS Code Server bundle.
+- No Termux AArch64 build, Kerberos Negotiate proxy challenge, or device-level
+  integration test has been performed for this final consolidated state.
+
+Archive note:
+- The base archive contained an incomplete .git directory without .git/objects.
+  It is omitted from this source snapshot. This archive is not a Git clone and
+  does not contain usable Git history or repository metadata.
+- Existing project files, including native/vsda-re user-provided work, are
+  preserved from the base candidate. No broad cleanup was performed.
+
+Native ELF blockers: NONE (all dispositions are resolved).
+Release readiness: BLOCKED (seven addon output hashes pending; full CI/device evidence incomplete).

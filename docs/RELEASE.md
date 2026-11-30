@@ -32,7 +32,7 @@ A release must not be published unless all applicable gates pass:
     and a real device Remote-SSH test.
 11. The first-build `vsda` output hash and official server archive SHA-256 are
     promoted into the manifests; no pending hash is allowed in a release.
-12. Release assets match the published checksums.
+13. Release assets match the published checksums.
 
 A GitHub Actions run on a generic Linux runner is not proof of Android/Bionic
 runtime compatibility. Device-side evidence must be attached to the release

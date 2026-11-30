@@ -119,6 +119,29 @@ class ApplyPatchesTests(unittest.TestCase):
         self.assertEqual((self.server / "bundle.js").read_bytes(), before)
         self.assertEqual((staging / "bundle.js").read_bytes(), self.result)
 
+
+    def test_ordered_patch_chain_on_same_target(self):
+        first = self.plan()[0]
+        middle = b'prefix "DEBUG","VSCODE_NODE_OPTIONS" suffix'
+        final = b'prefix "DEBUG","BIONIC_NODE_OPTIONS" suffix'
+        second_find = b'"VSCODE_NODE_OPTIONS"'
+        second_replace = b'"BIONIC_NODE_OPTIONS"'
+        second = dict(first)
+        second.update({
+            "id": "test-patch-second",
+            "source_hash": digest(middle),
+            "result_hash": digest(final),
+            "find": second_find,
+            "replace": second_replace,
+            "occurrences": 1,
+        })
+        plan = [first, second]
+        outputs = apply_patches.build_outputs(self.server, plan)
+        self.assertEqual(outputs[Path("bundle.js")], final)
+        (self.server / "bundle.js").write_bytes(final)
+        outputs_again = apply_patches.build_outputs(self.server, plan)
+        self.assertEqual(outputs_again[Path("bundle.js")], final)
+
     def test_path_traversal_rejected(self):
         with self.assertRaisesRegex(apply_patches.PatchError, "safe relative path"):
             apply_patches.safe_relative_path("../outside", "test")

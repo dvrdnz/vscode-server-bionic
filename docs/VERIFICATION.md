@@ -14,6 +14,36 @@ server-package smoke test spawned a PTY and returned exit code 0; VS Code Server
 1.148.0 established a Remote-SSH connection; interactive terminals and remote
 file editing worked; live watching worked in a smaller workspace.
 
+The `kerberos` addon is now a sixth upstream source in the build. It is
+compiled in link mode (`--kerberos_use_rtld=false`). The upstream package
+defaults to runtime-loading mode, in which it hardcodes the library names
+`libgssapi_krb5.so.2`, `libkrb5.so.3` and `libcom_err.so.2` and opens them
+with `dlopen` when the module loads. Termux ships MIT krb5 1.22.3 with
+`libcom_err.so.3` and no `libcom_err.so.2`, so that addon would fail to load
+on Termux with "Opening library libcom_err.so.2 failed". Link mode leaves the
+library names to the linker and keeps the transitive com_err dependency with
+the loader.
+
+Evidence gathered in this workspace:
+
+- The Termux `krb5` 1.22.3 package for aarch64 was downloaded and inspected.
+  It provides `libgssapi_krb5.so.2`, `libkrb5.so.3` and `libcom_err.so.3`
+  under `$PREFIX/lib`, the build headers `gssapi/gssapi.h`,
+  `gssapi/gssapi_generic.h` and `gssapi/gssapi_krb5.h`, and the client
+  configuration at `$PREFIX/etc/krb5.conf`. The package replaces the former
+  `krb5-dev` package, so no separate header package exists.
+- A local x86-64 build with the same source, the same `node-addon-api` 6.1.0
+  headers and the same node-gyp invocation was produced against the exact
+  Node 24.22.3 headers. In link mode the addon declares `libgssapi_krb5.so.2`
+  and `libkrb5.so.3` as dynamic dependencies, references the GSS entry points
+  directly and contains no `dlopen`/`dlsym` reference at all.
+- `require('kerberos')` loads the addon in both modes; in runtime-loading mode
+  the load-time availability check additionally fails on a system that lacks
+  `libcom_err.so.2`.
+
+The Bionic build itself and a Negotiate or Kerberos proxy challenge on the
+device are **not proven** yet.
+
 ## Local assembly and Rust evidence
 
 **Proven:** The local assembly downloaded the pinned VS Code Server 1.148.0
@@ -75,7 +105,7 @@ local review workspace; they do not substitute for the pinned Termux build.
 ## Open gates
 
 1. Run the complete assembly inside the exact pinned Termux container.
-2. Review all six emitted addon hashes, promote them into the manifest, and
+2. Review all seven emitted addon hashes, promote them into the manifest, and
    rerun in release mode.
 3. Complete the CI package install/remove test and compare two independent
    builds byte-for-byte.

@@ -13,11 +13,17 @@ const watchdog = serverRequire('@vscode/native-watchdog');
 const sqlite3 = serverRequire('@vscode/sqlite3');
 const spdlog = serverRequire('@vscode/spdlog');
 const vsda = serverRequire('vsda');
+// Requiring kerberos loads the addon and resolves its dynamic dependencies.
+// The addon links the MIT krb5 libraries, so a successful require proves that
+// the Termux prefix provides libgssapi_krb5.so.2 and libkrb5.so.3 and that the
+// loader can bind them under Bionic.
+const kerberos = serverRequire('kerberos');
 
 async function main() {
   assert.equal(typeof parcel.subscribe, 'function', 'parcel subscribe export');
   assert.notEqual(watchdog, undefined, 'watchdog module loads');
   assert.notEqual(spdlog, undefined, 'spdlog module loads');
+  assert.equal(typeof kerberos.initializeClient, 'function', 'kerberos exports');
 
   await new Promise((resolve, reject) => {
     const db = new sqlite3.Database(':memory:', (openError) => {
@@ -76,7 +82,7 @@ async function main() {
       } else resolve();
     });
   });
-  console.log('ADDON_SMOKE_OK node-pty parcel-watcher native-watchdog sqlite3 spdlog vsda');
+  console.log('ADDON_SMOKE_OK node-pty parcel-watcher native-watchdog sqlite3 spdlog vsda kerberos');
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });

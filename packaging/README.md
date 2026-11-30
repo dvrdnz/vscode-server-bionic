@@ -18,7 +18,7 @@ $STAGE_ROOT/
         ├── node -> ../runtime/bin/node
         ├── product.json
         ├── out/server-main.js
-        └── node_modules/... (five upstream addons plus the Rust vsda addon)
+        └── node_modules/... (six upstream addons plus the Rust vsda addon)
 ```
 
 The builder verifies the Node SHA-256, all five pinned upstream addon
