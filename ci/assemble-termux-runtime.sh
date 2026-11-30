@@ -362,6 +362,14 @@ for libc_variant in glibc musl; do
   fi
 done
 
+log 'Remove the non-target x64 tgrep binary from the ARM64 Copilot SDK package'
+COPILOT_TGREP_X64="$PAYLOAD/server/node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep"
+[[ -f "$COPILOT_TGREP_X64" ]] || fail "expected upstream x64 tgrep binary missing: $COPILOT_TGREP_X64"
+copilot_tgrep_header="$(readelf -h "$COPILOT_TGREP_X64")"
+grep -q 'Machine:.*X86-64' <<<"$copilot_tgrep_header" || fail "unexpected architecture for bundled x64 tgrep: $COPILOT_TGREP_X64"
+rm -f "$COPILOT_TGREP_X64"
+printf 'REMOVED_NON_TARGET_BINARY %s\n' "$COPILOT_TGREP_X64"
+
 log 'Run addon smoke tests with the staged Node and ICU libraries'
 (cd "$PAYLOAD/server" && \
   LD_LIBRARY_PATH="$PAYLOAD/runtime/lib:$TERMUX_PREFIX/lib" \

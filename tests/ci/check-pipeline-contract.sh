@@ -89,4 +89,16 @@ image_restore_count="$(grep -Fc -- 'TERMUX_IMAGE="$1"' "$WORKFLOW")"
   echo "ERROR: both Docker login shells must restore TERMUX_IMAGE from the explicit positional argument (args=$image_arg_count restores=$image_restore_count)" >&2
   exit 1
 }
+grep -Fq 'COPILOT_TGREP_X64="$PAYLOAD/server/node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep"' "$ASSEMBLY" || {
+  echo 'ERROR: ARM64 Copilot SDK x64 binary exclusion is missing' >&2; exit 1;
+}
+grep -Fq 'readelf -h "$COPILOT_TGREP_X64"' "$ASSEMBLY" || {
+  echo 'ERROR: x64 binary architecture is not verified before removal' >&2; exit 1;
+}
+grep -Fq 'rm -f "$COPILOT_TGREP_X64"' "$ASSEMBLY" || {
+  echo 'ERROR: non-target tgrep binary is not removed' >&2; exit 1;
+}
+grep -Fq "Machine:.*X86-64" "$ASSEMBLY" || {
+  echo 'ERROR: x64 machine check is missing' >&2; exit 1;
+}
 printf '%s\n' 'PASS: submodule, Rust std pin, container guard, bootstrap/release, packaging, sentinel and hash-report contracts'
