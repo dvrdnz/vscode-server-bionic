@@ -32,6 +32,20 @@ vscode_bionic_guard_paths() {
     "$resolved_root/"*) printf 'ERROR: TMPDIR is inside source tree: %s\n' "$resolved_tmpdir" >&2; return 1 ;;
   esac
 
+  # Assembly recursively removes WORK_DIR before creating fresh build inputs.
+  # It must never be TMPDIR itself or an ancestor containing TMPDIR, otherwise
+  # a caller-selected work path could erase pre-existing temporary user data.
+  if [[ "$resolved_work" == "$resolved_tmpdir" ]]; then
+    printf 'ERROR: WORK_DIR must not equal TMPDIR: %s\n' "$resolved_work" >&2
+    return 1
+  fi
+  case "$resolved_tmpdir/" in
+    "$resolved_work/"*)
+      printf 'ERROR: WORK_DIR must not contain TMPDIR: work=%s tmp=%s\n' "$resolved_work" "$resolved_tmpdir" >&2
+      return 1
+      ;;
+  esac
+
   [[ "$resolved_stage" == "$resolved_work/stage" ]] || {
     printf 'ERROR: STAGE_ROOT must be exactly WORK_DIR/stage (got %s)\n' "$resolved_stage" >&2
     return 1

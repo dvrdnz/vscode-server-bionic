@@ -1,5 +1,5 @@
-#!/bin/sh
-set -euo pipefail
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
 # Build natively on the current system (on Termux, this produces Bionic/AArch64).
 # It does not patch the VS Code installation or any server package.
@@ -7,10 +7,10 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT"
 
 printf '%s\n' '=== Rust core tests ==='
-cargo test
+cargo test --locked
 
 printf '\n%s\n' '=== Build Node-API cdylib ==='
-cargo build --release --lib --features napi
+cargo build --locked --release --lib --features napi
 
 TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 LIB="$TARGET_DIR/release/libvsda.so"

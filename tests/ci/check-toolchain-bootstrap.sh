@@ -15,6 +15,8 @@ fi
 EXPECTED_IMAGE='termux/termux-docker:aarch64'
 EXPECTED_DIGEST='sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a'
 EXPECTED_STD='1.100.0-1'
+EXPECTED_RUSTC='1.100.1'
+EXPECTED_GETCONF='0.6-1'
 
 # The early lock reader must work with no Python executable available.
 mkdir -p "$TMP/no-python"
@@ -26,6 +28,8 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 [[ "$(vscode_bionic_get_termux_image_ref "$LOCK")" == "$EXPECTED_IMAGE@$EXPECTED_DIGEST" ]]
 [[ "$(vscode_bionic_get_rust_std_version "$LOCK")" == "$EXPECTED_STD" ]]
+[[ "$(vscode_bionic_lock_get_string "$LOCK" build_tools rustc)" == "$EXPECTED_RUSTC" ]]
+[[ "$(vscode_bionic_lock_get_string "$LOCK" termux_packages getconf)" == "$EXPECTED_GETCONF" ]]
 PATH="$ORIGINAL_PATH"
 
 cat > "$TMP/valid.json" <<'JSON'
@@ -38,13 +42,19 @@ cat > "$TMP/valid.json" <<'JSON'
     "digest": "sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a"
   },
   "build_tools": {
+    "rustc": "1.100.1",
     "rust_std_aarch64_linux_android": "1.100.0-1"
+  },
+  "termux_packages": {
+    "getconf": "0.6-1"
   }
 }
 JSON
 [[ "$(vscode_bionic_lock_get_string "$TMP/valid.json" termux_container image)" == "$EXPECTED_IMAGE" ]]
 [[ "$(vscode_bionic_get_termux_image_ref "$TMP/valid.json")" == "$EXPECTED_IMAGE@$EXPECTED_DIGEST" ]]
 [[ "$(vscode_bionic_get_rust_std_version "$TMP/valid.json")" == "$EXPECTED_STD" ]]
+[[ "$(vscode_bionic_lock_get_string "$TMP/valid.json" build_tools rustc)" == "$EXPECTED_RUSTC" ]]
+[[ "$(vscode_bionic_lock_get_string "$TMP/valid.json" termux_packages getconf)" == "$EXPECTED_GETCONF" ]]
 
 rejects() {
   local file="$1" section="$2" key="$3"

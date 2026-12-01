@@ -1,7 +1,13 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail 'assembly requires a Git checkout'
+GIT_STATUS="$(git -C "$ROOT" status --porcelain --untracked-files=all)" || fail 'cannot inspect source Git worktree state'
+if [[ -n "$GIT_STATUS" ]]; then
+  fail 'source Git worktree must be clean; commit intended source changes before building'
+fi
 TERMUX_SYSTEM_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
 export TMPDIR
@@ -15,7 +21,6 @@ HOME="${HOME:-${TERMUX_SYSTEM_PREFIX%/usr}/home}"
 export HOME
 
 
-fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==== %s ====\n' "$*"; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "required command missing: $1"; }
 get_toolchain() {
@@ -34,13 +39,15 @@ source "$ROOT/ci/toolchain-lock.sh"
 vscode_bionic_verify_toolchain_lock "$TOOLCHAIN_LOCK"
 TERMUX_IMAGE_REF="$(vscode_bionic_get_termux_image_ref "$TOOLCHAIN_LOCK")"
 RUST_STD_ANDROID_VERSION="$(vscode_bionic_get_rust_std_version "$TOOLCHAIN_LOCK")"
+GETCONF_VERSION="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages getconf)"
+[[ "$GETCONF_VERSION" =~ ^[0-9]+\.[0-9]+-[0-9]+$ ]] || fail "invalid pinned getconf package version: $GETCONF_VERSION"
 vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
 vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TMPDIR" "$WORK" "$STAGE" "$OUT"
 mkdir -p "$TMPDIR"
 need pkg
 log 'Install Termux build dependencies'
 pkg update -y
-pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk
+pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 "getconf=$GETCONF_VERSION" libc++
 need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys
@@ -62,6 +69,7 @@ SERVER_ARCHIVE_SHA_EXPECTED="$(get_toolchain server_archive sha256)"
 NODE_VERSION="$(get_toolchain termux_packages nodejs-lts)"
 ICU_VERSION="$(get_toolchain termux_packages libicu)"
 NPM_BOOTSTRAP_VERSION="$(get_toolchain termux_packages npm)"
+KRB5_VERSION="$(get_toolchain termux_packages krb5)"
 CLANG_VERSION="$(get_toolchain build_tools clang)"
 RUST_VERSION="$(get_toolchain build_tools rustc)"
 PYTHON_VERSION="$(get_toolchain build_tools python)"
@@ -99,6 +107,9 @@ log 'Check pinned Termux toolchain'
 [[ "$(npm --version)" == "$NPM_BOOTSTRAP_VERSION" ]] || fail "npm bootstrap must be $NPM_BOOTSTRAP_VERSION, got $(npm --version)"
 [[ "$(dpkg-query -W -f='${Version}' nodejs-lts)" == "$NODE_VERSION" ]] || fail 'nodejs-lts package version mismatch'
 [[ "$(dpkg-query -W -f='${Version}' libicu)" == "$ICU_VERSION" ]] || fail 'libicu package version mismatch'
+[[ "$(dpkg-query -W -f='${Version}' krb5)" == "$KRB5_VERSION" ]] || fail 'krb5 package version mismatch'
+[[ "$(dpkg-query -W -f='${Version}' getconf)" == "$GETCONF_VERSION" ]] || fail 'getconf package version mismatch'
+[[ "$(getconf LONG_BIT)" == 64 ]] || fail 'getconf LONG_BIT must report 64 for the AArch64 target'
 [[ "$(rustc --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "rustc must be $RUST_VERSION"
 [[ "$(cargo --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "cargo must be $RUST_VERSION"
 [[ "$(dpkg-query -W -f='${Version}' rust-std-aarch64-linux-android)" == "$RUST_STD_ANDROID_VERSION" ]] || fail "rust-std-aarch64-linux-android must be $RUST_STD_ANDROID_VERSION"
@@ -111,11 +122,15 @@ done
 [[ "$(cmake --version | awk 'NR==1 {print $3}')" == "$CMAKE_VERSION" ]] || fail "CMake must be $CMAKE_VERSION"
 [[ "$(make --version | awk 'NR==1 {print $3}')" == "$MAKE_VERSION" ]] || fail "GNU Make must be $MAKE_VERSION"
 
+mkdir -p "$OUT"
+if find "$OUT" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+  fail "OUT_DIR must be empty before a build to prevent stale package reuse: $OUT"
+fi
 rm -rf "$WORK" "$STAGE"
 mkdir -p "$WORK/downloads" "$WORK/toolchain" "$WORK/sources" \
   "$STAGE/lib/vscode-server-bionic/runtime/bin" \
   "$STAGE/lib/vscode-server-bionic/runtime/lib" \
-  "$STAGE/lib/vscode-server-bionic/server" "$OUT"
+  "$STAGE/lib/vscode-server-bionic/server"
 PAYLOAD="$STAGE/lib/vscode-server-bionic"
 
 log 'Download and verify exact Node and ICU .deb inputs'
@@ -203,6 +218,7 @@ shutil.copytree(server,dest,symlinks=True)
 print(f'SERVER_ARCHIVE_OK version={version} commit={commit}')
 PY
 
+
 log 'Apply exact-byte VS Code patches'
 PATCH_STAGING="$WORK/patched-server-files"
 python3 "$ROOT/tools/apply_patches.py" \
@@ -212,8 +228,23 @@ python3 "$ROOT/tools/apply_patches.py" \
   --repo-root "$ROOT" \
   --staging-dir "$PATCH_STAGING"
 cp -a "$PATCH_STAGING/." "$PAYLOAD/server/"
-
-log 'Build the five upstream native addons'
+log 'Exclude GitHub Copilot from the Bionic Model 3 server profile'
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --apply
+log 'Verify Bionic extension exclusions'
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify
+log 'Enforce the upstream native ELF artifact policy'
+python3 "$ROOT/ci/native-artifact-policy.py" \
+  "$PAYLOAD/server" \
+  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
+  --exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --apply --bootstrap
+log 'Build the upstream native addons'
 python3 - "$ROOT" <<'PY' > "$WORK/addons.tsv"
 import json,pathlib,sys
 root=pathlib.Path(sys.argv[1])
@@ -299,11 +330,25 @@ PY
   fi
 
   [[ -f "$source/binding.gyp" ]] || fail "$name source has no binding.gyp"
-  if [[ "$name" == "@vscode/sqlite3" ]]; then
-    (cd "$source" && NODE_PATH="$NPM_CLI/node_modules" node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
-  else
-    (cd "$source" && node "$NODE_GYP" rebuild --nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
-  fi
+  gyp_args=(--nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
+  case "$name" in
+    "@vscode/sqlite3")
+      (cd "$source" && NODE_PATH="$NPM_CLI/node_modules" node "$NODE_GYP" rebuild "${gyp_args[@]}")
+      ;;
+    "kerberos")
+      # Link mode, not runtime-loading mode. In runtime-loading mode the addon
+      # hardcodes the library names "libgssapi_krb5.so.2", "libkrb5.so.3" and
+      # "libcom_err.so.2" and dlopens them at load time. Termux ships MIT krb5
+      # 1.22.3 with libcom_err.so.3, so that name does not exist there and the
+      # addon would fail to load. Link mode lets the linker record the SONAMEs
+      # of the libraries actually used, which keeps the addon loadable on
+      # Bionic and leaves the transitive com_err dependency to the loader.
+      (cd "$source" && node "$NODE_GYP" rebuild "${gyp_args[@]}" --kerberos_use_rtld=false)
+      ;;
+    *)
+      (cd "$source" && node "$NODE_GYP" rebuild "${gyp_args[@]}")
+      ;;
+  esac
   filename="${artifact##*/}"
   built="$source/build/Release/$filename"
   [[ -f "$built" ]] || fail "$name did not produce $built"
@@ -312,6 +357,33 @@ PY
   install -m 0755 "$built" "$target"
   printf 'ADDON_BUILT %s %s\n' "$name" "$(sha256sum "$target" | awk '{print $1}')"
 done < "$WORK/addons.tsv"
+
+log 'Verify the Bionic kerberos addon and drop the upstream glibc copy'
+KERBEROS_ADDON="$PAYLOAD/server/node_modules/kerberos/build/Release/kerberos.node"
+[[ -f "$KERBEROS_ADDON" ]] || fail 'kerberos addon missing from the staged server tree'
+if readelf --version-info "$KERBEROS_ADDON" 2>/dev/null | grep -q 'GLIBC_'; then
+  fail 'kerberos addon contains glibc symbol versions'
+fi
+# Every library the addon needs must be resolvable on the device: either a
+# Bionic system library or a shared object provided by the Termux prefix.
+kerberos_needed="$(readelf -d "$KERBEROS_ADDON" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')"
+[[ -n "$kerberos_needed" ]] || fail 'kerberos addon declares no dynamic dependencies'
+for library in $kerberos_needed; do
+  case "$library" in
+    libc.so|libm.so|libdl.so) continue ;;
+  esac
+  [[ -e "$TERMUX_PREFIX/lib/$library" ]] ||
+    fail "kerberos addon requires a library the Termux prefix does not provide: $library"
+done
+printf 'KERBEROS_NEEDED %s\n' "$kerberos_needed"
+KERBEROS_OBJTARGET="$PAYLOAD/server/node_modules/kerberos/build/Release/obj.target/kerberos.node"
+if [[ -e "$KERBEROS_OBJTARGET" ]]; then
+  rm -f "$KERBEROS_OBJTARGET"
+  printf 'REMOVED_UPSTREAM_GLIBC_ARTIFACT %s\n' "$KERBEROS_OBJTARGET"
+fi
+for soname in libgssapi_krb5.so.2 libkrb5.so.3; do
+  [[ -e "$TERMUX_PREFIX/lib/$soname" ]] || fail "Termux krb5 runtime library missing: $soname"
+done
 
 log 'Build Rust vsda N-API adapter'
 VSDA_ROOT="$ROOT/native/vsda-rs"
@@ -336,7 +408,7 @@ VSDA_TARGET="$CARGO_TARGET_DIR/release/vsda.node"
 install -d "$PAYLOAD/server/node_modules/vsda/build/Release"
 install -m 0755 "$CARGO_TARGET_DIR/release/libvsda.so" "$VSDA_TARGET"
 install -m 0755 "$VSDA_TARGET" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
-VSDA_ADDON="$VSDA_TARGET" VSDA_NATIVE_ORIGINAL=skip CARGO_TARGET_DIR="$CARGO_TARGET_DIR" node "$ROOT/native/vsda-re/interop-test.js"
+VSDA_CLI="$CARGO_TARGET_DIR/release/vsda-cli" node "$ROOT/tests/native/vsda-napi-smoke.cjs" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
 
 log 'Stage the exact Bionic runtime'
 install -m 0755 "$NODE" "$PAYLOAD/runtime/bin/node"
@@ -350,8 +422,20 @@ for item in manifest['bundled_libraries']:
     shutil.copy2(matches[0],out/item['name'])
 PY
 install -m 0644 "$ROOT/runtime/platform-linux-quiet.cjs" "$PAYLOAD/runtime/platform-linux-quiet.cjs"
+install -m 0644 "$ROOT/runtime/bionic-watcher-fallback.cjs" "$PAYLOAD/runtime/bionic-watcher-fallback.cjs"
 rm -f "$PAYLOAD/server/node"
 ln -s ../runtime/bin/node "$PAYLOAD/server/node"
+
+log 'Verify every policy-declared Bionic replacement in the final server payload'
+replacement_verify_args=(--verify-replacements)
+if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then
+  replacement_verify_args+=(--bootstrap)
+fi
+python3 "$ROOT/ci/native-artifact-policy.py" \
+  "$PAYLOAD/server" \
+  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
+  --replacement-root "$PAYLOAD" \
+  "${replacement_verify_args[@]}"
 
 log 'Ensure parcel watcher resolves the locally built Bionic module'
 for libc_variant in glibc musl; do
@@ -362,67 +446,102 @@ for libc_variant in glibc musl; do
   fi
 done
 
-log 'Remove the non-target x64 tgrep binary from the ARM64 Copilot SDK package'
-COPILOT_TGREP_X64="$PAYLOAD/server/node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep"
-[[ -f "$COPILOT_TGREP_X64" ]] || fail "expected upstream x64 tgrep binary missing: $COPILOT_TGREP_X64"
-copilot_tgrep_header="$(readelf -h "$COPILOT_TGREP_X64")"
-grep -q 'Machine:.*X86-64' <<<"$copilot_tgrep_header" || fail "unexpected architecture for bundled x64 tgrep: $COPILOT_TGREP_X64"
-rm -f "$COPILOT_TGREP_X64"
-printf 'REMOVED_NON_TARGET_BINARY %s\n' "$COPILOT_TGREP_X64"
+log 'Verify final server ELF inventory after all removals and replacements'
+python3 "$ROOT/ci/native-artifact-policy.py" \
+  "$PAYLOAD/server" \
+  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
+  --replacement-root "$PAYLOAD" \
+  --exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify-final
 
 log 'Run addon smoke tests with the staged Node and ICU libraries'
 (cd "$PAYLOAD/server" && \
   LD_LIBRARY_PATH="$PAYLOAD/runtime/lib:$TERMUX_PREFIX/lib" \
-  NODE_OPTIONS="--require=$PAYLOAD/runtime/platform-linux-quiet.cjs" \
+  NODE_OPTIONS="--require=$PAYLOAD/runtime/platform-linux-quiet.cjs --require=$PAYLOAD/runtime/bionic-watcher-fallback.cjs" \
   "$PAYLOAD/runtime/bin/node" "$ROOT/ci/smoke-addons.cjs")
 
 log 'Inspect every ELF in the complete staged runtime for glibc dependencies'
-find "$PAYLOAD" -type f -print0 | while IFS= read -r -d '' elf; do
-  magic="$(od -An -tx1 -N4 "$elf" | tr -d ' \n')"
-  [[ "$magic" == "7f454c46" ]] || continue
-  header="$(readelf -h "$elf")"
-  grep -q 'Class:.*ELF64' <<<"$header" || fail "non-ELF64 binary found in runtime: $elf"
-  grep -q 'Machine:.*AArch64' <<<"$header" || fail "non-AArch64 binary found in runtime: $elf"
-  interpreter="$(readelf -l "$elf" 2>/dev/null | sed -n 's/.*Requesting program interpreter: \[\(.*\)\].*/\1/p')"
-  if [[ -n "$interpreter" && "$interpreter" != "/system/bin/linker64" ]]; then fail "non-Bionic ELF interpreter ($interpreter) found in $elf"; fi
-  if readelf --version-info "$elf" 2>/dev/null | grep -q 'GLIBC_'; then fail "glibc symbol version found in $elf"; fi
-  if readelf -d "$elf" 2>/dev/null | grep -E 'libc\.so\.6|libstdc\+\+\.so\.6|ld-linux' >/dev/null; then fail "glibc dependency found in $elf"; fi
-  printf 'ELF_OK %s\n' "$elf"
-done
+bash "$ROOT/ci/check-bionic-elf.sh" "$PAYLOAD"
+log 'Report legacy ICU symbol references without suppressing unresolved warnings'
+python3 "$ROOT/ci/audit-icu-symbols.py" "$PAYLOAD" | tee "$WORK/icu-symbol-report.txt"
+
+log 'Final verification: excluded extensions are absent from the packaged server'
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify
 
 log 'Build the actual installable Termux .deb'
 BOOTSTRAP_SUFFIX=
-if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=+bootstrap; fi
+if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=~bootstrap; fi
 ADDON_HASH_MODE="$ADDON_HASH_MODE" PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1${BOOTSTRAP_SUFFIX}}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
 
 log 'Install, verify and remove the generated .deb in Termux'
-PACKAGE_FILE="$(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print -quit)"
-[[ -n "$PACKAGE_FILE" ]] || fail 'dpkg-deb did not produce an installable package'
-mkdir -p "$HOME/.vscode-server"
-PRESERVE_SENTINEL="$HOME/.vscode-server/.vscode-server-bionic-preserve-$$"
-printf 'preserve-existing-user-state\n' > "$PRESERVE_SENTINEL"
+mapfile -t PACKAGE_FILES < <(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print)
+[[ "${#PACKAGE_FILES[@]}" -eq 1 ]] || fail "expected exactly one installable .deb in OUT_DIR, found ${#PACKAGE_FILES[@]}"
+PACKAGE_FILE="${PACKAGE_FILES[0]}"
+HOME_SERVER_DIR="$HOME/.vscode-server"
+HOME_SERVER_KIND=absent
+PRESERVE_SENTINEL=
+HOME_SERVER_LINK_TARGET=
+HOME_SERVER_FILE_SHA256=
+if [[ -L "$HOME_SERVER_DIR" ]]; then
+  HOME_SERVER_KIND=symlink
+  HOME_SERVER_LINK_TARGET="$(readlink "$HOME_SERVER_DIR")"
+elif [[ -d "$HOME_SERVER_DIR" ]]; then
+  HOME_SERVER_KIND=directory
+  PRESERVE_SENTINEL="$HOME_SERVER_DIR/.vscode-server-bionic-preserve-$$"
+  [[ ! -e "$PRESERVE_SENTINEL" && ! -L "$PRESERVE_SENTINEL" ]] || fail 'preservation sentinel path already exists in ~/.vscode-server'
+  printf 'preserve-existing-user-state\n' > "$PRESERVE_SENTINEL"
+elif [[ -e "$HOME_SERVER_DIR" ]]; then
+  HOME_SERVER_KIND=file
+  HOME_SERVER_FILE_SHA256="$(sha256sum "$HOME_SERVER_DIR" | awk '{print $1}')"
+fi
 unset NODE_OPTIONS
 
 dpkg -i "$PACKAGE_FILE"
-[[ -f "$PRESERVE_SENTINEL" ]] || fail 'package installation modified existing ~/.vscode-server state'
+case "$HOME_SERVER_KIND" in
+  directory) [[ -f "$PRESERVE_SENTINEL" ]] || fail 'package installation modified existing ~/.vscode-server state' ;;
+  symlink) [[ -L "$HOME_SERVER_DIR" && "$(readlink "$HOME_SERVER_DIR")" == "$HOME_SERVER_LINK_TARGET" ]] || fail 'package installation modified existing ~/.vscode-server symlink' ;;
+  file) [[ "$(sha256sum "$HOME_SERVER_DIR" | awk '{print $1}')" == "$HOME_SERVER_FILE_SHA256" ]] || fail 'package installation modified existing ~/.vscode-server file' ;;
+  absent) [[ ! -e "$HOME_SERVER_DIR" ]] || fail 'package installation created ~/.vscode-server unexpectedly' ;;
+esac
+PACKAGE_ROOT="$TERMUX_PREFIX/lib/vscode-server-bionic"
+for package_data_path in "$PACKAGE_ROOT" "$PACKAGE_ROOT/.vscode-server" "$PACKAGE_ROOT/.vscode-server/data"; do
+  [[ ! -L "$package_data_path" ]] || fail "package data path is a symlink; refusing preservation test: $package_data_path"
+done
+PACKAGE_DATA_SENTINEL="$PACKAGE_ROOT/.vscode-server/data/bionic-preserve-sentinel"
+[[ ! -e "$PACKAGE_DATA_SENTINEL" && ! -L "$PACKAGE_DATA_SENTINEL" ]] || fail 'package data preservation sentinel already exists'
+mkdir -p "${PACKAGE_DATA_SENTINEL%/*}"
+printf 'preserve-package-data\n' > "$PACKAGE_DATA_SENTINEL"
 INSTALLED_NODE="$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$SERVER_COMMIT/node"
 [[ -x "$INSTALLED_NODE" ]] || fail 'installed Remote-SSH Node launcher missing'
 [[ "$("$INSTALLED_NODE" --version)" == "v$NODE_VERSION" ]] || fail 'installed package Node version mismatch'
 [[ "$("$INSTALLED_NODE" -p 'process.platform')" == "linux" ]] || fail 'installed package platform shim failed'
+[[ "$("$INSTALLED_NODE" -p 'process.env.VSCODE_AGENT_FOLDER')" == "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server" ]] || fail 'installed package did not isolate VSCODE_AGENT_FOLDER from ~/.vscode-server'
 dpkg -r vscode-server-bionic
 [[ ! -e "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$SERVER_COMMIT" ]] || fail 'package removal left the packaged server tree behind'
 [[ ! -e "$TERMUX_PREFIX/bin/code-server-bionic" ]] || fail 'package removal left the command wrapper behind'
-[[ -f "$PRESERVE_SENTINEL" ]] || fail 'package removal modified existing ~/.vscode-server state'
-rm -f "$PRESERVE_SENTINEL"
+[[ -f "$PACKAGE_DATA_SENTINEL" ]] || fail 'dpkg removal deleted user data under the package-owned VSCODE_AGENT_FOLDER'
+case "$HOME_SERVER_KIND" in
+  directory) [[ -f "$PRESERVE_SENTINEL" ]] || fail 'package removal modified existing ~/.vscode-server state' ;;
+  symlink) [[ -L "$HOME_SERVER_DIR" && "$(readlink "$HOME_SERVER_DIR")" == "$HOME_SERVER_LINK_TARGET" ]] || fail 'package removal modified existing ~/.vscode-server symlink' ;;
+  file) [[ "$(sha256sum "$HOME_SERVER_DIR" | awk '{print $1}')" == "$HOME_SERVER_FILE_SHA256" ]] || fail 'package removal modified existing ~/.vscode-server file' ;;
+  absent) [[ ! -e "$HOME_SERVER_DIR" ]] || fail 'package removal created ~/.vscode-server unexpectedly' ;;
+esac
+rm -f "$PACKAGE_DATA_SENTINEL"
+if [[ -n "$PRESERVE_SENTINEL" ]]; then rm -f "$PRESERVE_SENTINEL"; fi
 
 log 'Write deterministic build provenance'
-PACKAGE_FILE="$(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print -quit)"
-[[ -n "$PACKAGE_FILE" ]] || fail 'dpkg-deb did not produce an installable package'
+mapfile -t PACKAGE_FILES < <(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print)
+[[ "${#PACKAGE_FILES[@]}" -eq 1 ]] || fail "expected exactly one installable .deb in OUT_DIR, found ${#PACKAGE_FILES[@]}"
+PACKAGE_FILE="${PACKAGE_FILES[0]}"
 SERVER_ARCHIVE_SHA256="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64.tar.gz" | awk '{print $1}')"
 PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
 SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 {
   printf 'source_commit=%s\n' "$SOURCE_COMMIT"
+  printf 'source_worktree_clean=true\n'
   printf 'addon_hash_mode=%s\n' "$ADDON_HASH_MODE"
   printf 'source_date_epoch=%s\n' "$SOURCE_DATE_EPOCH"
   printf 'server_version=%s\n' "$SERVER_VERSION"
@@ -433,6 +552,9 @@ SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
   printf 'node_version=%s\n' "$NODE_VERSION"
   printf 'node_sha256=%s\n' "$EXPECTED_NODE_SHA"
   printf 'icu_version=%s\n' "$ICU_VERSION"
+  printf 'getconf_version=%s\n' "$GETCONF_VERSION"
+  printf 'getconf_long_bit=%s\n' "$(getconf LONG_BIT)"
+  printf 'icu_symbol_report_sha256=%s\n' "$(sha256sum "$WORK/icu-symbol-report.txt" | awk '{print $1}')"
   printf 'npm_bootstrap_version=%s\n' "$NPM_BOOTSTRAP_VERSION"
   printf 'npm_cli_version=%s\n' "$NPM_CLI_VERSION"
   printf 'npm_cli_commit=%s\n' "$NPM_CLI_COMMIT"
@@ -452,6 +574,9 @@ SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
   printf 'runtime_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/runtime.json" | awk '{print $1}')"
   printf 'addons_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/addons.json" | awk '{print $1}')"
   printf 'patches_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/patches.json" | awk '{print $1}')"
+  printf 'bionic_extension_exclusions_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/bionic-extension-exclusions.json" | awk '{print $1}')"
+  printf 'extension_signature_policy_sha256=%s\n' "$(sha256sum "$ROOT/ci/bionic-extension-signatures.py" | awk '{print $1}')"
+  printf 'native_artifact_policy_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/native-artifacts.json" | awk '{print $1}')"
   printf 'toolchain_lock_sha256=%s\n' "$(sha256sum "$TOOLCHAIN_LOCK" | awk '{print $1}')"
   printf '\n[runtime_libraries]\n'
   python3 - "$ROOT/runtime/manifest/runtime.json" "$PAYLOAD/runtime/lib" <<'PY'
@@ -480,6 +605,7 @@ for dep in lock['dependencies']:
     print(f"{dep['name']}={pin}")
 PY
 } > "$OUT/build-info.txt"
+cp "$WORK/icu-symbol-report.txt" "$OUT/icu-symbol-report.txt"
 python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/server" > "$OUT/addon-output-hashes.json" <<'PY'
 import hashlib,json,pathlib,sys
 manifest=json.loads(pathlib.Path(sys.argv[1]).read_text())

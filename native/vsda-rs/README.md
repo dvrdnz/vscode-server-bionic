@@ -1,11 +1,13 @@
 # vsda (Rust-Nachbau)
 
-Rekonstruktion des `vsda`-Handshake-Protokolls von VS Code (Version 1.148.0),
-vollständig aus den offiziellen Release-Artefakten zurückgebaut und gegen das
-Original verifiziert.
+Rust-Rekonstruktion des `vsda`-Handshake-Protokolls von VS Code (Version
+1.148.0), abgeleitet aus den offiziellen Release-Artefakten. Die Rust/WASM-
+Interoperabilität ist getestet; ein vollständiger Vergleich mit dem archivierten
+C++-Original ist noch nicht nachgewiesen.
 
-Die vollständige Methodik und alle Beweise stehen in
-[`../vsda-re/RE-NOTES.md`](../vsda-re/RE-NOTES.md).
+Die ergänzende Reverse-Engineering-Methodik lag im lokalen, absichtlich nicht
+mitgelieferten Forschungsordner `native/vsda-re/RE-NOTES.md`. Dieser Ordner ist
+ignoriert und nicht Bestandteil dieses Archivs.
 
 ## Protokoll
 
@@ -45,7 +47,7 @@ Validator.
 ## CLI
 
 ```bash
-cargo build --release
+cargo build --locked --release
 ./target/release/vsda-cli create 1234
 ./target/release/vsda-cli sign "<message>"
 ./target/release/vsda-cli validate "<signature>" "<message>"
@@ -54,8 +56,8 @@ cargo build --release
 ## Tests
 
 ```bash
-cargo test          # 4 Unit-Tests
-node ../vsda-re/interop-test.js   # 16 Interop-Tests gegen C++-Original und Rust-WASM
+cargo test --locked # 4 Unit-Tests
+node ../vsda-re/interop-test.js   # optionaler lokaler Research-Harness; nicht im Archiv
 ```
 
 ## Hinweise
@@ -106,7 +108,8 @@ weiterhin ohne Node-API-Abhängigkeit ausführbar. NAPI-RS 3.16.3 unterstützt
 AArch64 Android und benötigt Rust 1.88 oder neuer. Das Addon verwendet Node-API
 8, das von den hier verwendeten Node-Versionen unterstützt wird.
 
-Interop-Test gegen beide mitgelieferten Originale und optional gegen Addon/CLI:
+Optionaler lokaler Research-Interop-Test gegen extrahierte Originale und Addon/CLI
+(nicht Teil des Git- oder CI-Builds; `native/vsda-re/` muss lokal separat vorhanden sein):
 
 ```bash
 node ../vsda-re/interop-test.js
@@ -120,7 +123,8 @@ werden:
 VSDA_NATIVE_ORIGINAL=skip node ../vsda-re/interop-test.js
 ```
 
-Für einen vollständigen N-API↔C++↔WASM-Test muss derselbe Quellstand zusätzlich
+CI verwendet stattdessen `tests/native/vsda-napi-smoke.cjs`, das ohne diese lokalen
+Research-Artefakte N-API und CLI prüft. Für einen vollständigen N-API↔C++↔WASM-Test muss derselbe Quellstand zusätzlich
 auf Linux x86-64 als Host-Addon gebaut und gegen das mitgelieferte x86-64-C++-
 Original geprüft werden. Der Test überspringt das C++-Original nicht implizit.
 

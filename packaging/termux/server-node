@@ -4,6 +4,13 @@ PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 ROOT="$PREFIX/lib/vscode-server-bionic"
 export PATH="$PREFIX/bin:$PATH"
 export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
-export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=$ROOT/runtime/platform-linux-quiet.cjs"
+# Keep server state under this package; never fall back to ~/.vscode-server.
+export VSCODE_AGENT_FOLDER="$ROOT/.vscode-server"
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=$ROOT/runtime/platform-linux-quiet.cjs --require=$ROOT/runtime/bionic-watcher-fallback.cjs"
 export LD_LIBRARY_PATH="$ROOT/runtime/lib:$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# MIT krb5 reads its client configuration from /etc/krb5.conf, which does not
+# exist on Android. Termux ships the generated default under $PREFIX/etc.
+if [ -z "${KRB5_CONFIG:-}" ] && [ -f "$PREFIX/etc/krb5.conf" ]; then
+  export KRB5_CONFIG="$PREFIX/etc/krb5.conf"
+fi
 exec "$ROOT/runtime/bin/node" "$@"

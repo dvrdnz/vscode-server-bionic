@@ -1,0 +1,34 @@
+SUPERSEDED HISTORICAL INSTRUCTION — DO NOT APPLY TO THE CURRENT CANDIDATE
+
+Copilot extension exclusion is already integrated in the current fullscope candidate. This file
+records the earlier one-off migration procedure only. Do not overlay a second
+archive or rerun this procedure; use INSTALL-MODEL3.txt and the current CI
+pipeline contract instead.
+
+--- Historical instructions follow for reference only ---
+
+Bionic Model 3: GitHub Copilot extension exclusion
+
+Apply from the repository root:
+
+  unzip -o "$HOME/storage/downloads/bionic-model3-extension-exclusion.zip" -d .
+  python3 tools/validate_manifests.py
+  python3 -m py_compile ci/native-artifact-policy.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py tools/validate_manifests.py
+  bash -n ci/assemble-termux-runtime.sh tests/ci/check-bionic-extension-exclusions.sh tests/ci/check-pipeline-contract.sh
+  bash tests/ci/check-bionic-extension-exclusions.sh
+  bash tests/ci/check-native-artifact-policy.sh
+  bash tests/ci/check-pipeline-contract.sh
+  python3 -m unittest discover -s tests -v
+  git diff --check
+
+The assembly removes only the exact GitHub.copilot-chat extension after validating
+its publisher/name identity. It verifies absence immediately and again before
+packaging. The native-artifact policy is bound to the same exclusion manifest and
+accepts missing ELF inventory entries only under extensions/copilot.
+
+The five GitHub Copilot extension ELF entries are `remove` because the entire
+extension is excluded. The Copilot CLI shim and `@vscode/vsce-sign` are also
+removed because their only consumers are disabled or excluded. Kerberos is a
+pinned Bionic replacement. The native ELF policy has no unresolved entries, but
+addon hashes and full CI/device verification are still pending. No build, package,
+commit, or push is performed by these tests.

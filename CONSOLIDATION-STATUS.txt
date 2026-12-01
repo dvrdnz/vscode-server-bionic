@@ -1,0 +1,11 @@
+Historical consolidation record for the Bionic Model 3 workstream.
+
+This file records an earlier integration stage and is not the authoritative
+status for the fullscope candidate. The current archive audit is
+ARCHIVE-DEEP-AUDIT-20261201.md. It records the actual input digest, source-level
+regressions found and corrected, and remaining release gates.
+
+The current native policy contains 25 entries: 8 replace, 14 remove, 3 keep,
+with no unresolved or conditional dispositions. `release_ready` remains false
+because seven addon output hashes and 15 required build/device evidence gates
+are still pending.

@@ -1,7 +1,7 @@
 Package: vscode-server-bionic
 Version: @VERSION@
 Architecture: aarch64
-Depends: libc++, openssl, c-ares, libsqlite, zlib
+Depends: libc++, openssl, c-ares, libsqlite, zlib, krb5, getconf
 Maintainer: vscode-server-bionic maintainers
 Section: editors
 Priority: optional

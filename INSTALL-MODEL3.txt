@@ -1,0 +1,35 @@
+Bionic Model 3 — consolidated candidate
+
+The candidate already contains the Model 3 integration. Do not rerun the old
+preparation migration or the superseded one-off Copilot/extension archives.
+The build pipeline applies, in order:
+
+  1. Exact upstream server extraction and ordered exact-byte patch chains.
+  2. Reviewed GitHub Copilot extension exclusion and immediate absence check.
+  3. Native ELF inventory and removal policy in explicit bootstrap mode; no
+     unresolved or conditional ELF dispositions are permitted.
+  4. Build the six upstream native addons and the project-owned Rust `vsda`
+     Node-API adapter; install each replacement under `server/<artifact-path>`.
+  5. Verify every replacement relative to the complete payload root and verify
+     the final server ELF inventory.
+  6. During packaging, verify each patch chain's final hash, disable the compiled
+     server-side extension signature check, remove the complete
+     `@vscode/vsce-sign` package, and verify the transformed bundle and final
+     ELF inventory again.
+  7. Build the Termux `.deb`, install/remove it in the pinned Termux build
+     container, and check package/user-data preservation.
+
+Run the CI validation commands:
+
+  python3 tools/validate_manifests.py
+  python3 -m unittest discover -s tests -v
+  node tests/native/bionic-watcher-fallback.test.cjs
+  bash tests/ci/check-bionic-extension-signatures.sh
+  bash tests/ci/check-bionic-extension-exclusions.sh
+  bash tests/ci/check-native-artifact-policy.sh
+  bash tests/ci/check-model3-contract.sh
+  bash tests/ci/check-pipeline-contract.sh
+
+No extension-signing or publisher-certificate requirement is imposed in the
+Bionic profile. The release gate remains closed until all seven native-addon
+output hashes are pinned and full CI/device verification is complete.

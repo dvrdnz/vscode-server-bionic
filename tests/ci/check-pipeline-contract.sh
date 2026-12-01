@@ -10,6 +10,9 @@ count="$(grep -cF 'bash "$ROOT/packaging/build-deb.sh"' "$ASSEMBLY")"
 grep -Fq 'git -C "$source" submodule update --init --recursive' "$ASSEMBLY" || {
   echo 'ERROR: pinned upstream submodules are not initialized' >&2; exit 1;
 }
+grep -Fq 'RUST_VERSION="$(get_toolchain build_tools rustc)"' "$ASSEMBLY" || {
+  echo 'ERROR: Rust compiler version is not read from the pinned toolchain lock' >&2; exit 1;
+}
 grep -Fq 'rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION' "$ASSEMBLY" || {
   echo 'ERROR: Android Rust standard library is not installed at its locked version' >&2; exit 1;
 }
@@ -48,6 +51,39 @@ image_lock_line="$(grep -nF 'TERMUX_IMAGE_REF="$(vscode_bionic_get_termux_image_
 [[ -n "$image_lock_line" && "$image_lock_line" -lt "$guard_line" ]] || {
   echo 'ERROR: exact image/digest must be read without Python before container validation' >&2; exit 1;
 }
+grep -Fq 'python3 tests/ci/check-native-artifact-policy.py' "$WORKFLOW" || {
+  echo 'ERROR: native artifact manifest checker is not executed by CI' >&2; exit 1;
+}
+grep -Fq -- '--verify-final' "$ASSEMBLY" || {
+  echo 'ERROR: assembly does not verify the final server ELF inventory' >&2; exit 1;
+}
+grep -Fq 'check-bionic-elf.sh' "$ASSEMBLY" || {
+  echo 'ERROR: assembly does not audit every final ELF for Bionic ABI compatibility' >&2; exit 1;
+}
+grep -Fq 'check-bionic-elf.sh' "$PACKAGING" || {
+  echo 'ERROR: direct packaging does not audit every final ELF for Bionic ABI compatibility' >&2; exit 1;
+}
+grep -Fq 'bash tests/ci/check-bionic-elf.sh' "$WORKFLOW" || {
+  echo 'ERROR: Bionic ELF audit regression test is not executed by CI' >&2; exit 1;
+}
+grep -Fq -- '--verify-final' "$PACKAGING" || {
+  echo 'ERROR: standalone packaging does not verify the final server ELF inventory' >&2; exit 1;
+}
+grep -Fq 'cargo test --locked --manifest-path "$VSDA_ROOT/Cargo.toml"' "$ASSEMBLY" || {
+  echo 'ERROR: Rust unit tests are not part of the assembly build' >&2; exit 1;
+}
+grep -Fq 'node --check tests/native/vsda-napi-smoke.cjs' "$WORKFLOW" || {
+  echo 'ERROR: committed N-API smoke test syntax is not checked by CI' >&2; exit 1;
+}
+grep -Fq '/native/vsda-re/' "$ROOT/.gitignore" || {
+  echo 'ERROR: local vsda research data is not protected from accidental Git inclusion' >&2; exit 1;
+}
+grep -Fq 'tests/native/vsda-napi-smoke.cjs' "$ASSEMBLY" || {
+  echo 'ERROR: assembly still depends on non-committed vsda research artifacts' >&2; exit 1;
+}
+if grep -Fq 'native/vsda-re/' "$ASSEMBLY"; then
+  echo 'ERROR: CI assembly references ignored local reverse-engineering material' >&2; exit 1;
+fi
 grep -Fq 'ci/toolchain-lock.sh' "$WORKFLOW" || {
   echo 'ERROR: shell-only toolchain lock parser is not covered by CI syntax checks' >&2; exit 1;
 }
@@ -57,7 +93,37 @@ grep -Fq 'bash tests/ci/check-toolchain-bootstrap.sh' "$WORKFLOW" || {
 grep -Fq 'ADDON_HASH_MODE="${ADDON_HASH_MODE:-auto}"' "$ASSEMBLY" || {
   echo 'ERROR: addon hash mode does not auto-select bootstrap/release' >&2; exit 1;
 }
-grep -Fq 'PRESERVE_SENTINEL="$HOME/.vscode-server/' "$ASSEMBLY" || {
+grep -Fq 'source Git worktree must be clean' "$ASSEMBLY" || {
+  echo 'ERROR: build provenance can claim a commit while the source worktree is dirty' >&2; exit 1;
+}
+grep -Fq 'source_worktree_clean=true' "$ASSEMBLY" || {
+  echo 'ERROR: build provenance does not record clean source state' >&2; exit 1;
+}
+grep -Fq 'OUT_DIR must be empty before a build' "$ASSEMBLY" || {
+  echo 'ERROR: assembly can reuse stale output artifacts' >&2; exit 1;
+}
+grep -Fq 'OUT_DIR must be empty before packaging' "$PACKAGING" || {
+  echo 'ERROR: standalone packaging can reuse stale output artifacts' >&2; exit 1;
+}
+grep -Fq 'if [ -z "${KRB5_CONFIG:-}" ] && [ -f "$PREFIX/etc/krb5.conf" ]; then' "$ROOT/packaging/termux/server-node" || {
+  echo 'ERROR: Node wrapper must not force a missing Kerberos configuration file' >&2; exit 1;
+}
+grep -Fq 'VSCODE_AGENT_FOLDER="$ROOT/.vscode-server"' "$ROOT/packaging/termux/server-node" || {
+  echo 'ERROR: package Node wrapper does not isolate the server data folder' >&2; exit 1;
+}
+grep -Fq 'process.env.VSCODE_AGENT_FOLDER' "$ROOT/packaging/termux/postinst" || {
+  echo 'ERROR: package postinst does not verify the isolated server data folder' >&2; exit 1;
+}
+grep -Fq 'PACKAGE_DATA_SENTINEL=' "$ASSEMBLY" || {
+  echo 'ERROR: package removal test does not preserve data under the package-owned server folder' >&2; exit 1;
+}
+grep -Fq 'dpkg removal deleted user data under the package-owned VSCODE_AGENT_FOLDER' "$ASSEMBLY" || {
+  echo 'ERROR: package removal test does not assert preservation of package-owned server data' >&2; exit 1;
+}
+grep -Fq 'process.env.VSCODE_AGENT_FOLDER' "$ASSEMBLY" || {
+  echo 'ERROR: package install test does not verify VSCODE_AGENT_FOLDER isolation' >&2; exit 1;
+}
+grep -Fq 'HOME_SERVER_DIR="$HOME/.vscode-server"' "$ASSEMBLY" || {
   echo 'ERROR: user-state preservation sentinel is not initialized' >&2; exit 1;
 }
 grep -Fq "server=payload/'server'" "$PACKAGING" || {
@@ -89,16 +155,117 @@ image_restore_count="$(grep -Fc -- 'TERMUX_IMAGE="$1"' "$WORKFLOW")"
   echo "ERROR: both Docker login shells must restore TERMUX_IMAGE from the explicit positional argument (args=$image_arg_count restores=$image_restore_count)" >&2
   exit 1
 }
-grep -Fq 'COPILOT_TGREP_X64="$PAYLOAD/server/node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep"' "$ASSEMBLY" || {
-  echo 'ERROR: ARM64 Copilot SDK x64 binary exclusion is missing' >&2; exit 1;
+extract_line="$(grep -nF 'python3 "$ROOT/ci/extract-server.py"' "$ASSEMBLY" | cut -d: -f1)"
+patch_line="$(grep -nF "log 'Apply exact-byte VS Code patches'" "$ASSEMBLY" | cut -d: -f1)"
+patch_copy_line="$(grep -nF 'cp -a "$PATCH_STAGING/." "$PAYLOAD/server/"' "$ASSEMBLY" | cut -d: -f1)"
+extension_exclusion_line="$(grep -nF 'python3 "$ROOT/ci/bionic-extension-exclusions.py"' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+policy_apply_line="$(grep -nF 'python3 "$ROOT/ci/native-artifact-policy.py"' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+addons_line="$(grep -nF "log 'Build the upstream native addons'" "$ASSEMBLY" | cut -d: -f1)"
+patch_chain_verify_line="$(grep -nF 'tools/apply_patches.py' "$PACKAGING" | cut -d: -f1)"
+signature_disable_line="$(grep -nF 'bionic-extension-signatures.py" "$PAYLOAD/server" --apply' "$PACKAGING" | cut -d: -f1)"
+vsce_package_remove_line="$(grep -nF 'bionic-extension-signatures.py" "$PAYLOAD/server" --remove-package' "$PACKAGING" | cut -d: -f1)"
+signature_verify_line="$(grep -nF 'bionic-extension-signatures.py" "$PAYLOAD/server" --verify' "$PACKAGING" | cut -d: -f1)"
+final_policy_line="$(grep -nF 'python3 "$ROOT/ci/native-artifact-policy.py"' "$PACKAGING" | tail -n1 | cut -d: -f1)"
+elf_audit_line="$(grep -nF 'check-bionic-elf.sh' "$PACKAGING" | head -n1 | cut -d: -f1)"
+package_root_elf_audit_line="$(grep -nF 'check-bionic-elf.sh" "$PKGROOT"' "$PACKAGING" | cut -d: -f1)"
+dpkg_build_line="$(grep -nF -- '--build "$PKGROOT" "$PACKAGE"' "$PACKAGING" | cut -d: -f1)"
+[[ -n "$extract_line" && -n "$patch_line" && -n "$patch_copy_line" && -n "$extension_exclusion_line" && -n "$policy_apply_line" && -n "$addons_line" && "$extract_line" -lt "$patch_line" && "$patch_line" -lt "$patch_copy_line" && "$patch_copy_line" -lt "$extension_exclusion_line" && "$extension_exclusion_line" -lt "$policy_apply_line" && "$policy_apply_line" -lt "$addons_line" ]] || {
+  echo 'ERROR: assembly order must be extraction, exact patches, exclusion, ELF policy, then native addon builds' >&2; exit 1;
 }
-grep -Fq 'readelf -h "$COPILOT_TGREP_X64"' "$ASSEMBLY" || {
-  echo 'ERROR: x64 binary architecture is not verified before removal' >&2; exit 1;
+[[ -n "$patch_chain_verify_line" && -n "$signature_disable_line" && -n "$vsce_package_remove_line" && -n "$signature_verify_line" && -n "$final_policy_line" && -n "$elf_audit_line" && -n "$package_root_elf_audit_line" && -n "$dpkg_build_line" && "$patch_chain_verify_line" -lt "$signature_disable_line" && "$signature_disable_line" -lt "$vsce_package_remove_line" && "$vsce_package_remove_line" -lt "$signature_verify_line" && "$signature_verify_line" -lt "$final_policy_line" && "$final_policy_line" -lt "$elf_audit_line" && "$elf_audit_line" -lt "$package_root_elf_audit_line" && "$package_root_elf_audit_line" -lt "$dpkg_build_line" ]] || {
+  echo 'ERROR: packaging must verify each patch chain final hash before signature transformation, then verify final policies/ELFs before dpkg-deb' >&2; exit 1;
 }
-grep -Fq 'rm -f "$COPILOT_TGREP_X64"' "$ASSEMBLY" || {
-  echo 'ERROR: non-target tgrep binary is not removed' >&2; exit 1;
+if grep -Fq 'python3 "$ROOT/ci/bionic-extension-signatures.py"' "$ASSEMBLY"; then
+  echo 'ERROR: signature transform must not alter server-main.js before the patch descriptor hash check' >&2; exit 1;
+fi
+grep -Fq -- '--apply --bootstrap' "$ASSEMBLY" || { echo 'ERROR: native artifact policy does not run in explicit bootstrap mode' >&2; exit 1; }
+grep -Fq 'BOOTSTRAP_SUFFIX=~bootstrap' "$ASSEMBLY" || { echo 'ERROR: bootstrap package version must sort before the eventual release' >&2; exit 1; }
+if command -v dpkg >/dev/null 2>&1; then
+  dpkg --compare-versions '1.148.0-1~bootstrap' lt '1.148.0-1' || { echo 'ERROR: bootstrap package version blocks a normal release upgrade' >&2; exit 1; }
+fi
+grep -Fq -- '--exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json"' "$ASSEMBLY" || { echo 'ERROR: native artifact policy is not bound to the reviewed extension exclusion manifest' >&2; exit 1; }
+grep -Fq 'runtime/manifest/bionic-extension-exclusions.json' "$ASSEMBLY" || { echo 'ERROR: assembly does not consume the Bionic extension exclusion manifest' >&2; exit 1; }
+grep -Fq 'verified_prior_patch:server-main-node-options' "$ROOT/dependencies/patches/bionic-disable-agent-host.patch.json" || { echo 'ERROR: chained Agent Host patch provenance is not tied to its preceding patch' >&2; exit 1; }
+grep -Fq 'verified_prior_patch:bionic-disable-agent-host' "$ROOT/dependencies/patches/bionic-disable-copilot-sandbox-certificate-commands.patch.json" || { echo 'ERROR: chained Copilot command patch provenance is not tied to its preceding patch' >&2; exit 1; }
+verify_exclusion_count="$(grep -Ec '^[[:space:]]+--verify$' "$ASSEMBLY")"
+[[ "$verify_exclusion_count" -ge 2 ]] || { echo 'ERROR: extension absence is not verified immediately after pruning and before packaging' >&2; exit 1; }
+grep -Fq 'bionic_extension_exclusions_sha256=' "$ASSEMBLY" || { echo 'ERROR: build provenance omits the extension exclusion manifest hash' >&2; exit 1; }
+if grep -Fq 'COPILOT_TGREP_X64=' "$ASSEMBLY"; then
+  echo 'ERROR: legacy one-off x64 tgrep removal remains alongside the policy' >&2; exit 1;
+fi
+grep -Fq -- '--kerberos_use_rtld=false' "$ASSEMBLY" || {
+  echo 'ERROR: kerberos addon is not built in link mode' >&2; exit 1;
 }
-grep -Fq "Machine:.*X86-64" "$ASSEMBLY" || {
-  echo 'ERROR: x64 machine check is missing' >&2; exit 1;
+grep -Fq 'KERBEROS_NEEDED' "$ASSEMBLY" || {
+  echo 'ERROR: kerberos dynamic dependencies are not verified against the Termux prefix' >&2; exit 1;
 }
-printf '%s\n' 'PASS: submodule, Rust std pin, container guard, bootstrap/release, packaging, sentinel and hash-report contracts'
+grep -Fq 'REMOVED_UPSTREAM_GLIBC_ARTIFACT' "$ASSEMBLY" || {
+  echo 'ERROR: upstream glibc kerberos copy is not removed from the payload' >&2; exit 1;
+}
+grep -Fq 'fs.readdir' "$ROOT/runtime/bionic-watcher-fallback.cjs" || {
+  echo 'ERROR: watcher ENOSPC fallback does not recursively poll the filesystem' >&2; exit 1;
+}
+if grep -Eq 'fs[.]watch[[:space:]]*[(]' "$ROOT/runtime/bionic-watcher-fallback.cjs"; then
+  echo 'ERROR: watcher fallback must not allocate inotify watches' >&2; exit 1;
+fi
+grep -Fq 'bionic-watcher-fallback.cjs' "$ROOT/packaging/termux/server-node" || {
+  echo 'ERROR: package Node wrapper does not load the ENOSPC watcher fallback' >&2; exit 1;
+}
+grep -Fq 'bionic-watcher-fallback.test.cjs' "$WORKFLOW" || {
+  echo 'ERROR: watcher ENOSPC fallback regression test is not executed by CI' >&2; exit 1;
+}
+grep -Fq 'ci/audit-icu-symbols.py' "$WORKFLOW" || {
+  echo 'ERROR: ICU diagnostic script is not covered by CI Python syntax checks' >&2; exit 1;
+}
+grep -Fq 'audit-icu-symbols.py' "$ASSEMBLY" || {
+  echo 'ERROR: assembly does not report legacy ICU symbol references' >&2; exit 1;
+}
+grep -Fq 'icu_symbol_report_sha256' "$ASSEMBLY" || {
+  echo 'ERROR: build provenance does not pin the ICU diagnostic report' >&2; exit 1;
+}
+grep -Fq 'icu-symbol-report.txt' "$WORKFLOW" || {
+  echo 'ERROR: CI does not publish the ICU diagnostic report' >&2; exit 1;
+}
+grep -Fq 'audit-icu-symbols.py' "$PACKAGING" || {
+  echo 'ERROR: standalone packaging does not report legacy ICU symbol references' >&2; exit 1;
+}
+grep -Fq 'getconf=$GETCONF_VERSION' "$ASSEMBLY" || {
+  echo 'ERROR: build does not install the exact locked getconf package version' >&2; exit 1;
+}
+grep -Fq 'getconf' "$ROOT/ci/toolchain.lock.json" || {
+  echo 'ERROR: getconf version is not pinned in the toolchain lock' >&2; exit 1;
+}
+grep -Fq 'getconf LONG_BIT' "$ASSEMBLY" || {
+  echo 'ERROR: assembly does not verify 64-bit Remote-SSH getconf behavior' >&2; exit 1;
+}
+grep -Fq 'getconf LONG_BIT' "$ROOT/packaging/termux/postinst" || {
+  echo 'ERROR: package postinst does not validate getconf for Remote-SSH bootstrap' >&2; exit 1;
+}
+grep -Eq '^Depends: .*getconf([, ]|$)' "$ROOT/packaging/termux/control.in" || {
+  echo 'ERROR: package does not depend on the Termux getconf utility' >&2; exit 1;
+}
+grep -Fq 'libgssapi_krb5.so.2' "$ASSEMBLY" || {
+  echo 'ERROR: Termux krb5 runtime libraries are not verified before packaging' >&2; exit 1;
+}
+grep -Fq "serverRequire('kerberos')" "$ROOT/ci/smoke-addons.cjs" || {
+  echo 'ERROR: kerberos is not covered by the addon smoke test' >&2; exit 1;
+}
+grep -Fq '"kerberos"' "$ROOT/dependencies/upstream.lock.json" || {
+  echo 'ERROR: kerberos source is not pinned in the upstream lock' >&2; exit 1;
+}
+grep -Fq '"kerberos"' "$ROOT/ci/toolchain.lock.json" || {
+  echo 'ERROR: kerberos node-addon-api version is not pinned in the toolchain lock' >&2; exit 1;
+}
+grep -Fq '"krb5"' "$ROOT/ci/toolchain.lock.json" || {
+  echo 'ERROR: Termux krb5 package version is not pinned in the toolchain lock' >&2; exit 1;
+}
+grep -Fq '"krb5"' "$ROOT/runtime/manifest/runtime.json" || {
+  echo 'ERROR: krb5 is not declared as an external Termux dependency' >&2; exit 1;
+}
+grep -Fq 'krb5' "$ROOT/packaging/termux/control.in" || {
+  echo 'ERROR: package does not depend on the Termux krb5 package' >&2; exit 1;
+}
+grep -Fq 'KRB5_CONFIG' "$ROOT/packaging/termux/server-node" || {
+  echo 'ERROR: the server launcher does not point MIT krb5 at the Termux configuration' >&2; exit 1;
+}
+printf '%s\n' 'PASS: submodule, Rust std pin, container guard, getconf, watcher fallback, bootstrap/release, packaging, sentinel, hash-report, signature-policy and kerberos runtime-loading contracts'

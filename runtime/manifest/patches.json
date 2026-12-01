@@ -24,6 +24,28 @@
       "target": "VS Code Server 1.148.0 (661626d0e72f97806550790a98fb87116c9db825)",
       "sha256": "e25cd89dc973fa6971fc8d6df08890681f62ac5504e1883fa4088f766e90c705",
       "target_version": "1.148.0"
+    },
+    {
+      "id": "bionic-disable-agent-host",
+      "file": "dependencies/patches/bionic-disable-agent-host.patch.json",
+      "target_commit": "661626d0e72f97806550790a98fb87116c9db825",
+      "target_version": "1.148.0",
+      "target_file": "out/server-main.js",
+      "base_sha256": "2f7412b46235c407fdce75bf64f8d72b9931d2d4a492e4b528b47dab0ddfa52b",
+      "result_sha256": "8487d8b8067c06bc09ba57f991250dc5fe173dfff37914681819b6a55454d8dd",
+      "base_provenance": "verified_prior_patch:server-main-node-options",
+      "sha256": "5813d2a6fc53140bbded745e55997d8ad4f956b227fd4e21fbe915f831dae277"
+    },
+    {
+      "id": "bionic-disable-copilot-sandbox-certificate-commands",
+      "file": "dependencies/patches/bionic-disable-copilot-sandbox-certificate-commands.patch.json",
+      "target_commit": "661626d0e72f97806550790a98fb87116c9db825",
+      "target_version": "1.148.0",
+      "target_file": "out/server-main.js",
+      "base_sha256": "8487d8b8067c06bc09ba57f991250dc5fe173dfff37914681819b6a55454d8dd",
+      "result_sha256": "fc95ac71ee313dce4278f1e5866c022749735d4a9d96d354c42126cc60a8c800",
+      "base_provenance": "verified_prior_patch:bionic-disable-agent-host",
+      "sha256": "3e47f0f7d3d1efcfa8b0445ffc2d9e061f0f7e84171f175b5f8c65d24e2a27a6"
     }
   ]
 }

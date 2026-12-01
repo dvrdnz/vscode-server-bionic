@@ -73,7 +73,6 @@ def load_patch_plan(manifest_path: Path, patch_dir: Path, repo_root: Path) -> li
 
     plan: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
-    seen_targets: set[str] = set()
     for index, entry in enumerate(entries):
         label = f"patches[{index}]"
         if not isinstance(entry, dict):
@@ -111,9 +110,6 @@ def load_patch_plan(manifest_path: Path, patch_dir: Path, repo_root: Path) -> li
         commit = require_string(patch_target, "commit", patch_id + ".target")
         target_file = safe_relative_path(require_string(descriptor, "target_file", patch_id), patch_id + ".target_file")
         target_key = target_file.as_posix()
-        if target_key in seen_targets:
-            raise PatchError(f"multiple patches target the same file: {target_key}")
-        seen_targets.add(target_key)
         if descriptor.get("operation") != "exact_byte_replacement":
             raise PatchError(f"unsupported operation in {patch_id}")
         source_hash = require_hash(descriptor.get("expected_source_sha256"), patch_id + ".expected_source_sha256")
@@ -186,34 +182,71 @@ def verify_server_identity(server_root: Path, plan: list[dict[str, Any]]) -> Non
 
 def build_outputs(server_root: Path, plan: list[dict[str, Any]]) -> dict[Path, bytes]:
     outputs: dict[Path, bytes] = {}
+    groups: dict[Path, list[dict[str, Any]]] = {}
     for patch in plan:
-        rel = patch["target"]
+        groups.setdefault(patch["target"], []).append(patch)
+
+    for rel, patches in groups.items():
         source = regular_file_beneath(server_root, rel, "server target")
-        original = source.read_bytes()
-        actual_hash = sha256(original)
-        if actual_hash == patch["result_hash"]:
-            # Already-patched input is accepted only when the exact expected result is present.
-            outputs[rel] = original
+        current = source.read_bytes()
+        final_hash = patches[-1]["result_hash"]
+        if sha256(current) == final_hash:
+            outputs[rel] = current
             print(f"ALREADY-PATCHED {rel.as_posix()}")
             continue
-        if actual_hash != patch["source_hash"]:
-            raise PatchError(
-                f"source hash mismatch for {rel}: expected {patch['source_hash']}, got {actual_hash}"
-            )
-        count = original.count(patch["find"])
-        if count != patch["occurrences"]:
-            raise PatchError(
-                f"occurrence mismatch for {rel}: expected {patch['occurrences']}, got {count}"
-            )
-        result = original.replace(patch["find"], patch["replace"])
-        result_hash = sha256(result)
-        if result_hash != patch["result_hash"]:
-            raise PatchError(
-                f"result hash mismatch for {rel}: expected {patch['result_hash']}, got {result_hash}"
-            )
-        outputs[rel] = result
-        print(f"PATCHED {rel.as_posix()}")
+
+        for patch in patches:
+            actual_hash = sha256(current)
+            if actual_hash == patch["result_hash"]:
+                print(f"ALREADY-PATCHED {patch['id']} ({rel.as_posix()})")
+                continue
+            if actual_hash != patch["source_hash"]:
+                raise PatchError(
+                    f"source hash mismatch for {patch['id']} ({rel}): "
+                    f"expected {patch['source_hash']}, got {actual_hash}"
+                )
+            count = current.count(patch["find"])
+            if count != patch["occurrences"]:
+                raise PatchError(
+                    f"occurrence mismatch for {patch['id']} ({rel}): "
+                    f"expected {patch['occurrences']}, got {count}"
+                )
+            result = current.replace(patch["find"], patch["replace"])
+            result_hash = sha256(result)
+            if result_hash != patch["result_hash"]:
+                raise PatchError(
+                    f"result hash mismatch for {patch['id']} ({rel}): "
+                    f"expected {patch['result_hash']}, got {result_hash}"
+                )
+            current = result
+            print(f"PATCHED {patch['id']} ({rel.as_posix()})")
+        outputs[rel] = current
     return outputs
+
+
+def verify_final_outputs(server_root: Path, plan: list[dict[str, Any]]) -> None:
+    """Verify already-patched targets without changing the server tree."""
+    groups: dict[Path, list[dict[str, Any]]] = {}
+    for patch in plan:
+        groups.setdefault(patch["target"], []).append(patch)
+
+    for rel, patches in groups.items():
+        for previous, current in zip(patches, patches[1:]):
+            if current["source_hash"] != previous["result_hash"]:
+                raise PatchError(
+                    f"broken patch chain for {rel}: {current['id']} expects "
+                    f"{current['source_hash']}, previous patch {previous['id']} produces "
+                    f"{previous['result_hash']}"
+                )
+        target = regular_file_beneath(server_root, rel, "server target")
+        actual = sha256(target.read_bytes())
+        expected = patches[-1]["result_hash"]
+        if actual != expected:
+            raise PatchError(
+                f"final patched file hash mismatch for {rel}: "
+                f"expected {expected}, got {actual}"
+            )
+        print(f"PATCH_CHAIN_VERIFIED {rel.as_posix()} patches={len(patches)} sha256={actual}")
 
 
 def stage_atomically(staging: Path, outputs: dict[Path, bytes]) -> None:
@@ -240,7 +273,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--manifest", type=Path, default=Path("runtime/manifest/patches.json"))
     parser.add_argument("--patch-dir", type=Path, default=Path("dependencies/patches"))
     parser.add_argument("--repo-root", type=Path, default=Path("."), help="repository root for manifest-relative descriptor paths")
-    parser.add_argument("--staging-dir", required=True, type=Path, help="new output directory; must not exist")
+    parser.add_argument("--staging-dir", type=Path, help="new output directory; must not exist")
+    parser.add_argument("--verify-final", action="store_true", help="verify final hashes of already-patched targets without writing")
     return parser.parse_args(argv)
 
 
@@ -257,14 +291,22 @@ def main(argv: list[str] | None = None) -> int:
             raise PatchError("--repo-root must be a directory")
         if not patch_dir.is_dir():
             raise PatchError("--patch-dir must be a directory")
+        if args.verify_final and args.staging_dir is not None:
+            raise PatchError("--verify-final cannot be combined with --staging-dir")
+        if not args.verify_final and args.staging_dir is None:
+            raise PatchError("--staging-dir is required unless --verify-final is selected")
         plan = load_patch_plan(manifest, patch_dir, repo_root)
         verify_server_identity(server_root, plan)
+        if args.verify_final:
+            verify_final_outputs(server_root, plan)
+            print("PASS: all patched targets match the final result hash in each patch chain")
+            return 0
         outputs = build_outputs(server_root, plan)
         stage_atomically(args.staging_dir, outputs)
         print(f"Staging created: {args.staging_dir.absolute()}")
         print("Note: staged output contains patched target files only, not a complete server installation.")
-        if any(p["base_provenance"] != "verified_upstream" for p in plan):
-            print("WARNING: at least one patch base is not authenticated against upstream.", file=sys.stderr)
+        if any(p["base_provenance"] != "verified_upstream" and not p["base_provenance"].startswith("verified_prior_patch:") for p in plan):
+            print("WARNING: at least one patch base has unverified provenance.", file=sys.stderr)
         return 0
     except (PatchError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

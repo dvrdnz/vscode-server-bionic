@@ -3,3 +3,9 @@ __pycache__/
 *.py[cod]
 
 /native/vsda-rs/target/
+
+/native/vsda-re/
+
+# One-off migration backups kept locally but never part of a source commit.
+*.pre-model3.bak
+*.pre-bionic-keep.bak

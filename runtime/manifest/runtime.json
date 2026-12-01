@@ -73,6 +73,16 @@
     "openssl",
     "c-ares",
     "libsqlite",
-    "zlib"
+    "zlib",
+    "krb5",
+    "getconf"
+  ],
+  "additional_shims": [
+    {
+      "name": "bionic-watcher-fallback",
+      "artifact": "runtime/bionic-watcher-fallback.cjs",
+      "sha256": "57158375749b0f41b86ee1a255a9e7a17abd5905e65967fc1e43cf1703f29f2e",
+      "status": "source-tested; large-workspace device validation pending"
+    }
   ]
 }

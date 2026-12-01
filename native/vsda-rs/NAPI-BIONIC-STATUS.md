@@ -34,7 +34,11 @@ Pakets (`rust-std-aarch64-linux-android` 1.100.0-1) Folgendes ausgeführt:
 - SHA-256: `7fd0cfbfc33360052c11ab961158db730a868e75f109cd0229a87e202e55501b`.
 - `VSDA_NATIVE_ORIGINAL=skip node native/vsda-re/interop-test.js`:
   **18 PASS, 0 FAIL** (die tatsächliche Ausführung verwendete den im Build
-  ausgegebenen Addon-Pfad).
+  ausgegebenen Addon-Pfad). Dieser Harness ist lokale Research-Evidenz und
+  bleibt außerhalb des Git-Commits.
+- Der CI-Build verwendet stattdessen den versionierten, selbstständigen Test
+  `tests/native/vsda-napi-smoke.cjs`; er benötigt keine WASM-/C++-Artefakte aus
+  `native/vsda-re/` und prüft N-API/CLI-Roundtrips sowie Fehlerfälle.
 
 Der C++-Originalvergleich war ausdrücklich übersprungen. Die 18 erfolgreichen
 Tests belegen die Rust-N-API/WASM-Interop-Prüfungen, nicht die Gleichheit zum

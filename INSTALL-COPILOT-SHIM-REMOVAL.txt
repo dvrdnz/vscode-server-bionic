@@ -1,0 +1,28 @@
+SUPERSEDED HISTORICAL INSTRUCTION — DO NOT APPLY TO THE CURRENT CANDIDATE
+
+Copilot shim removal is already integrated in the current fullscope candidate. This file
+records the earlier one-off migration procedure only. Do not overlay a second
+archive or rerun this procedure; use INSTALL-MODEL3.txt and the current CI
+pipeline contract instead.
+
+--- Historical instructions follow for reference only ---
+
+Bionic Model 3: Copilot CLI shim removal
+
+This patch marks bin/copilot-shim/copilot as remove. Upstream source tracing found
+its sole consumer in extensions/copilot/dist/extension.js, where the Copilot CLI
+terminal integration resolves and contributes it as the copilot command. Model 3
+excludes the entire GitHub.copilot-chat extension, so the shim is not needed.
+
+The executable is an AArch64 GNU/Linux ELF with /lib/ld-linux-aarch64.so.1 and
+GLIBC requirements through 2.28; it is not Bionic-native.
+
+The Copilot shim and `@vscode/vsce-sign` are both removed from the Bionic payload.
+The compiled `downloadExtension()` method forces the verification flag to `false`
+before the downloader call and the later rejection branch. Unsigned VSIX files
+are not rejected for lacking a signature. Kerberos is declared
+as a pinned Bionic replacement. No unresolved native ELF dispositions remain.
+`release_ready` remains false until native-addon output hashes and device/CI gates
+are complete.
+
+Apply the archive at the repository root. No build is started by this patch.

@@ -7,7 +7,9 @@
   "termux_packages": {
     "nodejs-lts": "24.22.3",
     "libicu": "79.1",
-    "npm": "12.2.3"
+    "npm": "12.2.3",
+    "krb5": "1.22.3",
+    "getconf": "0.6-1"
   },
   "build_tools": {
     "clang": "21.1.8",
@@ -47,6 +49,12 @@
       "tarball": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.0.tgz",
       "integrity": "sha512-mNcltoe1R8o7STTegSOHdnJNN7s5EUvhoS7ShnTHDyOSd+8H+UdWODq6qSv67PjC8Zc5JRT8+oLAMCr0SIXw7g==",
       "package_spec": "7.1.0"
+    },
+    "kerberos": {
+      "version": "6.1.0",
+      "tarball": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-6.1.0.tgz",
+      "integrity": "sha512-+eawOlIgy680F0kBzPUNFhMZGtJ1YmqM6l4+Crf4IkImjYrO/mqPwRMh352g23uIaQKFItcQ64I7KMaJxHgAVA==",
+      "package_spec": "^6.1.0"
     }
   },
   "server_archive": {

@@ -1,47 +1,45 @@
 # Upstream patches
 
-Store only project-maintained compatibility patches here. Each patch must
-have:
-
-- A stable identifier.
-- Its target project, version, and pinned upstream commit.
-- A short reason for the change.
-- A patch descriptor file under this directory.
-- The descriptor file's SHA-256 recorded as `sha256` in
-  `runtime/manifest/patches.json`.
-- A test demonstrating the required behavior.
+Store only project-maintained compatibility patches here. Each patch has a
+stable identifier, target product/version/commit, reason, exact source/result
+SHA-256 values, and a descriptor whose own SHA-256 is recorded in
+`runtime/manifest/patches.json`.
 
 ## Descriptor format
 
-The current descriptors are JSON records for an exact byte replacement, not
-unified-diff files. Each descriptor records:
+Descriptors are JSON records for `exact_byte_replacement`, not unified diffs.
+They record `target_file`, `expected_source_sha256`,
+`expected_result_sha256`, `expected_occurrences`, `find`, `replace`, and
+`base_provenance`.
 
-- `target_file`: path relative to the VS Code Server root.
-- `expected_source_sha256`: required SHA-256 before applying the replacement.
-- `expected_result_sha256`: required SHA-256 after applying the replacement.
-- `expected_occurrences`: exact number of occurrences of `find` required.
-- `find` and `replace`: UTF-8 byte strings represented as JSON strings.
-- `base_provenance`: provenance status of the source file used to derive the
-  replacement.
+`base_provenance` is chain-aware:
 
-An application tool must reject a mismatched source hash, an unexpected
-occurrence count, or a mismatched result hash. It must not modify the source
-file in place without an explicit staging/backup strategy.
+- The first patch for a target must use `verified_upstream`.
+- Every later patch to the same target must use
+  `verified_prior_patch:<previous-patch-id>` and its source hash must equal the
+  previous patch's result hash.
 
-## Current patch purpose and evidence
+The manifest validator checks descriptor hashes, target identity, source/result
+hash agreement, and chain provenance. `tools/apply_patches.py` applies ordered
+patches to each target in memory and writes only the final target bytes into a
+new staging directory. It never edits the input server tree in place.
 
-Both current patches remove `NODE_OPTIONS` from the environment-variable
-denylist in the VS Code Server process-environment filtering functions. This
-allows the Node runtime options configured by the Bionic launcher to propagate
-to child Node processes.
+## Current patch chain
 
-The exact replacement was verified against the probe backup and resulting
-file hashes. The probe backups have **not** been authenticated against the
-official upstream server artifact. The pinned server commit identifies the
-intended target; it does not by itself prove that the backup files were
-pristine upstream files.
+`out/server-main.js` has three ordered patches:
 
-Do not treat these descriptors as executable patches until a strict
-application tool and upstream-base verification are in place.
+1. `server-main-node-options` removes the `NODE_OPTIONS` denylist entry.
+2. `bionic-disable-agent-host` disables server-managed Agent Host startup; its
+   base is the result of patch 1.
+3. `bionic-disable-copilot-sandbox-certificate-commands` disables the Copilot
+   sandbox certificate command; its base is the result of patch 2.
 
-Do not add a patch merely to duplicate an upstream change.
+`out/vs/workbench/api/node/extensionHostProcess.js` has the independent
+`extension-host-node-options` patch, based directly on the pinned upstream
+file. All four descriptors target VS Code Server 1.148.0 commit
+`661626d0e72f97806550790a98fb87116c9db825`.
+
+The exact-byte application tool and final-chain verification are exercised by
+the Python tests and packaging entrypoint. A matching SHA-256 proves byte
+identity with the recorded input, not by itself upstream authenticity; the
+pinned server archive digest and first-patch provenance establish that boundary.

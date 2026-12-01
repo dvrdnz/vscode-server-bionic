@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import json
 import re
 import sys
@@ -18,6 +19,8 @@ FILES = (
     "runtime/manifest/runtime.json",
     "runtime/manifest/addons.json",
     "runtime/manifest/patches.json",
+    "runtime/manifest/bionic-extension-exclusions.json",
+    "runtime/manifest/native-artifacts.json",
     "ci/toolchain.lock.json",
 )
 
@@ -154,6 +157,25 @@ def validate_lock(document: dict) -> dict:
     return entries
 
 
+def validate_local_sha256(relative_path: str, expected: str, label: str) -> None:
+    path = ROOT / relative_path
+    try:
+        resolved = path.resolve(strict=True)
+        resolved.relative_to(ROOT.resolve(strict=True))
+    except (OSError, ValueError) as error:
+        fail(f"{label}: file is missing or escapes the repository root ({error})")
+    current = ROOT
+    for part in Path(relative_path).parts:
+        current = current / part
+        if current.is_symlink():
+            fail(f"{label}: symlink component is not permitted: {current}")
+    if not resolved.is_file():
+        fail(f"{label}: expected a regular file at {relative_path}")
+    actual = hashlib.sha256(resolved.read_bytes()).hexdigest()
+    if actual != expected:
+        fail(f"{label}: SHA-256 mismatch for {relative_path}: expected {expected}, got {actual}")
+
+
 def validate_runtime(document: dict) -> None:
     runtime = require_object(document.get("runtime"), "runtime.json.runtime")
 
@@ -187,7 +209,23 @@ def validate_runtime(document: dict) -> None:
     shim = require_object(document.get("platform_shim"), "runtime.json.platform_shim")
     validate_relative_path(shim.get("artifact"), "runtime.json.platform_shim.artifact")
     validate_sha256(shim.get("sha256"), "runtime.json.platform_shim.sha256")
+    validate_local_sha256(shim["artifact"], shim["sha256"], "runtime.json.platform_shim")
     require_string(shim.get("purpose"), "runtime.json.platform_shim.purpose")
+    additional_shims = document.get("additional_shims", [])
+    if not isinstance(additional_shims, list):
+        fail("runtime.json.additional_shims: expected array")
+    seen_shims = set()
+    for index, raw in enumerate(additional_shims):
+        label = f"runtime.json.additional_shims[{index}]"
+        shim_item = require_object(raw, label)
+        name = require_string(shim_item.get("name"), f"{label}.name")
+        if name in seen_shims:
+            fail(f"{label}: duplicate shim name {name}")
+        seen_shims.add(name)
+        validate_relative_path(shim_item.get("artifact"), f"{label}.artifact")
+        validate_sha256(shim_item.get("sha256"), f"{label}.sha256")
+        validate_local_sha256(shim_item["artifact"], shim_item["sha256"], label)
+        require_string(shim_item.get("status"), f"{label}.status")
 
     for index, raw in enumerate(
         require_list(document, "bundled_libraries", "runtime.json")
@@ -295,30 +333,167 @@ def validate_addons(document: dict, lock: dict) -> None:
 def validate_patches(document: dict) -> None:
     target_commits = set()
     target_versions = set()
-    for index, raw in enumerate(
-        require_list(document, "patches", "patches.json")
-    ):
+    chains: dict[str, list[dict]] = {}
+    patch_dir = (ROOT / "dependencies/patches").resolve(strict=True)
+
+    for index, raw in enumerate(require_list(document, "patches", "patches.json")):
         label = f"patches.json.patches[{index}]"
         patch = require_object(raw, label)
 
-        for field in ("id", "target"):
-            require_string(patch.get(field), f"{label}.{field}")
-
-        validate_relative_path(patch.get("file"), f"{label}.file")
+        patch_id = require_string(patch.get("id"), f"{label}.id")
+        file_rel = require_string(patch.get("file"), f"{label}.file")
+        validate_relative_path(file_rel, f"{label}.file")
         validate_sha256(patch.get("sha256"), f"{label}.sha256")
         commit = require_string(patch.get("target_commit"), f"{label}.target_commit")
         if not COMMIT_RE.fullmatch(commit):
             fail(f"{label}.target_commit: invalid full Git SHA")
         version = require_string(patch.get("target_version"), f"{label}.target_version")
+        target_file = require_string(patch.get("target_file"), f"{label}.target_file")
+        validate_relative_path(target_file, f"{label}.target_file")
+        base_hash = patch.get("base_sha256")
+        result_hash = patch.get("result_sha256")
+        validate_sha256(base_hash, f"{label}.base_sha256")
+        validate_sha256(result_hash, f"{label}.result_sha256")
+        provenance = require_string(patch.get("base_provenance"), f"{label}.base_provenance")
+
+        descriptor_path = ROOT / file_rel
+        try:
+            descriptor_real = descriptor_path.resolve(strict=True)
+            descriptor_real.relative_to(patch_dir)
+        except (OSError, ValueError) as error:
+            fail(f"{label}.file: descriptor is missing or escapes dependencies/patches ({error})")
+        if descriptor_path.is_symlink() or not descriptor_real.is_file():
+            fail(f"{label}.file: descriptor must be a regular non-symlink file")
+        descriptor_bytes = descriptor_real.read_bytes()
+        if hashlib.sha256(descriptor_bytes).hexdigest() != patch["sha256"]:
+            fail(f"{label}.sha256: descriptor hash mismatch")
+        try:
+            descriptor = require_object(json.loads(descriptor_bytes.decode("utf-8")), f"{label}.descriptor")
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            fail(f"{label}.file: invalid UTF-8 JSON descriptor ({error})")
+        if descriptor.get("schema_version") != 1 or descriptor.get("id") != patch_id:
+            fail(f"{label}: descriptor schema or id mismatch")
+        target = require_object(descriptor.get("target"), f"{label}.descriptor.target")
+        if target.get("product") != "VS Code Server" or target.get("version") != version or target.get("commit") != commit:
+            fail(f"{label}: descriptor target identity differs from manifest")
+        if descriptor.get("target_file") != target_file:
+            fail(f"{label}: descriptor target_file differs from manifest")
+        if descriptor.get("expected_source_sha256") != base_hash:
+            fail(f"{label}: descriptor source hash differs from manifest")
+        if descriptor.get("expected_result_sha256") != result_hash:
+            fail(f"{label}: descriptor result hash differs from manifest")
+        if descriptor.get("base_provenance") != provenance:
+            fail(f"{label}: descriptor base provenance differs from manifest")
+        if descriptor.get("operation") != "exact_byte_replacement":
+            fail(f"{label}: unsupported patch operation")
+
         target_commits.add(commit)
         target_versions.add(version)
-        validate_relative_path(patch.get("target_file"), f"{label}.target_file")
-        validate_sha256(patch.get("base_sha256"), f"{label}.base_sha256")
-        validate_sha256(patch.get("result_sha256"), f"{label}.result_sha256")
-        require_string(patch.get("base_provenance"), f"{label}.base_provenance")
+        chains.setdefault(target_file, []).append({
+            "id": patch_id,
+            "base_sha256": base_hash,
+            "result_sha256": result_hash,
+            "base_provenance": provenance,
+        })
+
+    for target_file, chain in chains.items():
+        first = chain[0]
+        if first["base_provenance"] != "verified_upstream" and not first["base_provenance"].startswith("probe_backup_unverified"):
+            fail(f"patch chain {target_file}: first patch must identify upstream or explicitly unverified probe provenance")
+        for previous, current in zip(chain, chain[1:]):
+            expected_provenance = f"verified_prior_patch:{previous['id']}"
+            if current["base_sha256"] != previous["result_sha256"]:
+                fail(f"patch chain {target_file}: {current['id']} base hash does not equal {previous['id']} result hash")
+            if current["base_provenance"] != expected_provenance:
+                fail(f"patch chain {target_file}: {current['id']} provenance must be {expected_provenance}")
 
     if len(target_commits) != 1 or len(target_versions) != 1:
         fail("patches.json: all patches must target exactly one server commit and version")
+
+
+def validate_bionic_extension_exclusions(document: dict) -> None:
+    if document.get("profile") != "termux-bionic-aarch64":
+        fail("bionic-extension-exclusions.json.profile: unexpected target profile")
+    upstream = require_object(document.get("upstream"), "bionic-extension-exclusions.json.upstream")
+    if upstream != {"version": "1.148.0", "commit": "661626d0e72f97806550790a98fb87116c9db825"}:
+        fail("bionic-extension-exclusions.json.upstream: unexpected version or commit")
+    exclusions = require_list(document, "exclusions", "bionic-extension-exclusions.json")
+    if len(exclusions) != 1:
+        fail("bionic-extension-exclusions.json: exactly one reviewed exclusion is required")
+    item = require_object(exclusions[0], "bionic-extension-exclusions.json.exclusions[0]")
+    expected = {
+        "extension_id": "GitHub.copilot-chat",
+        "publisher": "GitHub",
+        "name": "copilot-chat",
+        "path": "extensions/copilot",
+        "action": "remove",
+    }
+    for key, value in expected.items():
+        if item.get(key) != value:
+            fail(f"bionic-extension-exclusions.json: unexpected {key}")
+    validate_relative_path(item.get("path"), "bionic-extension-exclusions.json.exclusions[0].path")
+    reason = require_string(item.get("reason"), "bionic-extension-exclusions.json.exclusions[0].reason")
+    if len(reason.strip()) < 20:
+        fail("bionic-extension-exclusions.json: exclusion reason is too short")
+    if set(item) != set(expected) | {"reason"}:
+        fail("bionic-extension-exclusions.json: unexpected exclusion fields")
+
+
+def validate_native_artifact_policy(document: dict, addons_document: dict) -> None:
+    upstream = require_object(document.get("upstream"), "native-artifacts.json.upstream")
+    if upstream.get("version") != "1.148.0":
+        fail("native-artifacts.json.upstream.version: unexpected version")
+    if upstream.get("commit") != "661626d0e72f97806550790a98fb87116c9db825":
+        fail("native-artifacts.json.upstream.commit: unexpected commit")
+
+    release_ready = document.get("release_ready")
+    if not isinstance(release_ready, bool):
+        fail("native-artifacts.json.release_ready: expected boolean")
+    gate = require_object(document.get("release_gate"), "native-artifacts.json.release_gate")
+    blocking = gate.get("blocking_dispositions")
+    if not isinstance(blocking, list) or not {"conditional", "unresolved"}.issubset(set(blocking)):
+        fail("native-artifacts.json.release_gate.blocking_dispositions: conditional and unresolved are required")
+    if gate.get("unknown_artifacts_block") is not True:
+        fail("native-artifacts.json.release_gate.unknown_artifacts_block: must be true")
+    evidence = require_object(gate.get("required_evidence"), "native-artifacts.json.release_gate.required_evidence")
+    required_evidence = {
+        "termux_aarch64_assembly_completed",
+        "native_addon_output_hashes_pinned",
+        "two_clean_builds_byte_identical",
+        "termux_device_package_install_remove",
+        "runtime_smoke_device_validation",
+        "remote_ssh_device_validation",
+        "kerberos_negotiate_challenge",
+        "signature_policy_verified_against_upstream_bundle",
+        "remote_bootstrap_getconf_verified",
+        "large_workspace_watcher_verified",
+        "icu_compatibility_warning_resolved",
+        "kept_native_abi_verified",
+        "pty_lifecycle_device_verified",
+        "extension_installation_device_verified",
+        "package_upgrade_rollback_device_verified",
+    }
+    if set(evidence) != required_evidence:
+        fail("native-artifacts.json.release_gate.required_evidence: gate names differ from the required release contract")
+    if any(not isinstance(value, bool) for value in evidence.values()):
+        fail("native-artifacts.json.release_gate.required_evidence: every gate must be boolean")
+
+    addons = require_list(addons_document, "addons", "addons.json")
+    pending = []
+    for index, raw in enumerate(addons):
+        addon = require_object(raw, f"addons.json.addons[{index}]")
+        if addon.get("sha256") is None:
+            pending.append(require_string(addon.get("name"), f"addons.json.addons[{index}].name"))
+    if release_ready and (pending or not all(evidence.values())):
+        fail("native-artifacts.json.release_ready cannot be true while addon hashes or required device/build evidence are pending")
+    artifacts = require_list(document, "artifacts", "native-artifacts.json")
+    for index, raw in enumerate(artifacts):
+        artifact = require_object(raw, f"native-artifacts.json.artifacts[{index}]")
+        if release_ready and artifact.get("disposition") in {"conditional", "unresolved"}:
+            fail("native-artifacts.json.release_ready cannot be true with blocking ELF dispositions")
+        if release_ready and artifact.get("disposition") == "keep" and artifact.get("abi") == "unknown":
+            fail("native-artifacts.json.release_ready cannot be true while a kept ELF ABI is unknown")
+    require_string(gate.get("release_ready_reason"), "native-artifacts.json.release_gate.release_ready_reason")
 
 
 def validate_toolchain(document: dict) -> None:
@@ -379,6 +554,11 @@ def validate() -> None:
     validate_runtime(documents["runtime/manifest/runtime.json"])
     validate_addons(documents["runtime/manifest/addons.json"], lock)
     validate_patches(documents["runtime/manifest/patches.json"])
+    validate_bionic_extension_exclusions(documents["runtime/manifest/bionic-extension-exclusions.json"])
+    validate_native_artifact_policy(
+        documents["runtime/manifest/native-artifacts.json"],
+        documents["runtime/manifest/addons.json"],
+    )
     validate_toolchain(documents["ci/toolchain.lock.json"])
 
     runtime_doc = documents["runtime/manifest/runtime.json"]
@@ -388,10 +568,14 @@ def validate() -> None:
     for item in runtime_doc["runtime_package_inputs"]:
         if item["package"] in toolchain["termux_packages"] and item["version"] != toolchain["termux_packages"][item["package"]]:
             fail(f"runtime package input version differs from toolchain lock: {item['package']}")
+    if "getconf" not in runtime_doc["external_termux_dependencies"]:
+        fail("runtime.json: getconf is required by the Remote-SSH bootstrap and must be a package dependency")
+    if toolchain["termux_packages"].get("getconf") != "0.6-1":
+        fail("toolchain.lock.json: getconf must be pinned to the reviewed Termux package version 0.6-1")
 
     print(f"Validated {len(FILES)} JSON manifests.")
     print("Git commits and npm SHA-512 integrity metadata: valid.")
-    print("Runtime, addon and patch structures: valid.")
+    print("Runtime, addon, patch, extension exclusion and native release-gate structures: valid.")
     print("No downloads, builds or device tests performed.")
 
 

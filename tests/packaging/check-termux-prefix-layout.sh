@@ -29,3 +29,34 @@ if bash "$ROOT/tools/check-termux-deb-prefix.sh" "$TMP/out/termux-layout-bad.deb
   exit 1
 fi
 printf 'PASS: Termux .deb payload is confined to /data/data/com.termux/files/usr\n'
+
+# The installed node wrapper must keep server state separate from ~/.vscode-server.
+grep -Fq 'VSCODE_AGENT_FOLDER="$ROOT/.vscode-server"' "$ROOT/packaging/termux/server-node"
+echo 'PASS: package Node wrapper isolates VSCODE_AGENT_FOLDER under the package root'
+
+# The node wrapper must not force a nonexistent krb5.conf, and must preserve an explicit override.
+TEST_PREFIX="$TMP/wrapper-prefix"
+mkdir -p "$TEST_PREFIX/lib/vscode-server-bionic/runtime/bin" "$TEST_PREFIX/etc" "$TEST_PREFIX/home"
+cat > "$TEST_PREFIX/lib/vscode-server-bionic/runtime/bin/node" <<'FAKENODE'
+#!/usr/bin/env bash
+printf 'KRB5_CONFIG=%s\n' "${KRB5_CONFIG-<unset>}"
+printf 'VSCODE_AGENT_FOLDER=%s\n' "$VSCODE_AGENT_FOLDER"
+printf 'NODE_OPTIONS=%s\n' "${NODE_OPTIONS-}"
+FAKENODE
+chmod 0755 "$TEST_PREFIX/lib/vscode-server-bionic/runtime/bin/node"
+WRAPPER="$TEST_PREFIX/server-node"
+cp "$ROOT/packaging/termux/server-node" "$WRAPPER"
+NO_CONFIG_OUTPUT="$(env -u KRB5_CONFIG PREFIX="$TEST_PREFIX" HOME="$TEST_PREFIX/home" bash "$WRAPPER")"
+grep -Fq 'KRB5_CONFIG=<unset>' <<<"$NO_CONFIG_OUTPUT"
+grep -Fq "VSCODE_AGENT_FOLDER=$TEST_PREFIX/lib/vscode-server-bionic/.vscode-server" <<<"$NO_CONFIG_OUTPUT"
+grep -Fq "$TEST_PREFIX/lib/vscode-server-bionic/runtime/bionic-watcher-fallback.cjs" <<<"$NO_CONFIG_OUTPUT"
+printf '[libdefaults]\n' > "$TEST_PREFIX/etc/krb5.conf"
+CONFIG_OUTPUT="$(env -u KRB5_CONFIG PREFIX="$TEST_PREFIX" HOME="$TEST_PREFIX/home" bash "$WRAPPER")"
+grep -Fq "KRB5_CONFIG=$TEST_PREFIX/etc/krb5.conf" <<<"$CONFIG_OUTPUT"
+OVERRIDE_OUTPUT="$(KRB5_CONFIG=/custom/krb5.conf PREFIX="$TEST_PREFIX" HOME="$TEST_PREFIX/home" bash "$WRAPPER")"
+grep -Fq 'KRB5_CONFIG=/custom/krb5.conf' <<<"$OVERRIDE_OUTPUT"
+echo 'PASS: Node wrapper selects an existing krb5.conf only and preserves explicit overrides'
+
+if ! grep -Fq 'bionic-watcher-fallback.cjs' "$ROOT/packaging/termux/server-node"; then
+  echo 'ERROR: package Node wrapper does not enable the Bionic watcher fallback' >&2; exit 1
+fi

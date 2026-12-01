@@ -42,6 +42,16 @@
       "tarball": "https://registry.npmjs.org/node-pty/-/node-pty-1.2.0-beta.18.tgz",
       "integrity": "sha512-3Rej3788OnasAwoSmTZhlCeUraJ9CQldtL5b571b9+3Nv47+PaxA5VPIGOOs+16OYQePTrC1Lrs8a9/df5WPRg==",
       "patches": []
+    },
+    {
+      "name": "kerberos",
+      "version": "2.1.1",
+      "source_type": "npm",
+      "repository": "https://github.com/mongodb-js/kerberos.git",
+      "commit": null,
+      "tarball": "https://registry.npmjs.org/kerberos/-/kerberos-2.1.1.tgz",
+      "integrity": "sha512-414s1G/qgK2T60cXnZsHbtRj8Ynjg0DBlQWeY99tkyqQ2e8vGgFHvxRdvjTlLHg/SxBA0zLQcGE6Pk6Dfq/BCA==",
+      "patches": []
     }
   ]
 }

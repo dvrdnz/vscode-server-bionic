@@ -1,8 +1,9 @@
 //! `vsda` – Rekonstruktion des VS-Code-Handshake-Protokolls.
 //!
-//! Das Protokoll wurde vollständig aus den offiziellen VS-Code-1.148.0-Artefakten
-//! zurückgebaut (`vsda_bg.wasm` der Rust-Variante und `vsda.node` der C++-Variante)
-//! und gegen beide Originalimplementierungen verifiziert.
+//! Das Protokoll wurde aus den offiziellen VS-Code-1.148.0-Artefakten
+//! rekonstruiert. Die Rust/WASM-Interoperabilität wurde geprüft; ein erneuter
+//! Vergleich mit dem C++-Original (`vsda.node`) ist für AArch64 ausdrücklich
+//! noch nicht belegt.
 //!
 //! # Protokoll
 //!

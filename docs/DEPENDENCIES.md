@@ -9,10 +9,17 @@ Third-party source dependencies are recorded in
 - Canonical repository URL.
 - Full 40-character Git commit ID.
 - Patch references, if any.
-- Artifact digest for the binary produced from that source.
+- Build output identity in `runtime/manifest/addons.json`; the output SHA-256
+  remains explicitly pending until a clean pinned Termux build produces it.
 
 Tags alone are not immutable pins. A tag may be recorded for readability,
 but the full commit ID is authoritative.
+
+Sources consumed from npm tarballs, including `node-pty` and `kerberos`, are
+pinned by the SHA-512 SRI of the exact tarball. Where an upstream Git repository
+and commit are also recorded, those fields are provenance metadata; the tarball
+SRI remains the exact build input. Their build-time header dependency is pinned separately in
+`ci/toolchain.lock.json`.
 
 ## Fork policy
 

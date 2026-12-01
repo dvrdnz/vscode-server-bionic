@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+python3 "$ROOT/tools/validate_manifests.py"
 readarray -t SERVER_ID < <(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys
 patches=json.load(open(sys.argv[1]))['patches']
@@ -24,13 +25,16 @@ STAGE="${STAGE_ROOT:-}"
 OUT="${OUT_DIR:-$ROOT/dist}"
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+mkdir -p "$OUT"
+if find "$OUT" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+  fail "OUT_DIR must be empty before packaging to prevent stale artifact reuse: $OUT"
+fi
 [[ "$VERSION" =~ ^[0-9][A-Za-z0-9.+:~_-]*$ ]] || fail 'PACKAGE_VERSION must be set to a valid Debian version.'
 [[ "$VERSION" == "$SERVER_VERSION"-* ]] || fail "PACKAGE_VERSION must start with the pinned VS Code version $SERVER_VERSION-"
 [[ -n "$STAGE" && -d "$STAGE" ]] || fail 'STAGE_ROOT must point to an assembled package root.'
 command -v dpkg-deb >/dev/null 2>&1 || fail 'dpkg-deb is required in the build container.'
 command -v sha256sum >/dev/null 2>&1 || fail 'sha256sum is required.'
 
-python3 "$ROOT/tools/validate_manifests.py"
 
 PAYLOAD="$STAGE/lib/vscode-server-bionic"
 [[ -x "$PAYLOAD/runtime/bin/node" ]] || fail 'Missing runtime/bin/node in staged payload.'
@@ -38,6 +42,7 @@ PAYLOAD="$STAGE/lib/vscode-server-bionic"
 [[ -f "$PAYLOAD/server/product.json" ]] || fail 'Missing server/product.json; cannot verify server identity.'
 [[ -L "$PAYLOAD/server/node" && "$(readlink "$PAYLOAD/server/node")" == "../runtime/bin/node" ]] || fail 'Staged server/node must point to the bundled Bionic Node runtime.'
 [[ -f "$PAYLOAD/runtime/platform-linux-quiet.cjs" ]] || fail 'Missing Linux platform compatibility shim.'
+[[ -f "$PAYLOAD/runtime/bionic-watcher-fallback.cjs" ]] || fail 'Missing Bionic watcher fallback shim.'
 
 python3 - "$ROOT" "$PAYLOAD" <<'PY'
 import hashlib, json, os, pathlib, sys
@@ -54,16 +59,25 @@ addons=json.loads((root/'runtime/manifest/addons.json').read_text())['addons']
 mode=os.environ.get("ADDON_HASH_MODE", "release")
 if mode not in ("bootstrap", "release"): raise SystemExit("ADDON_HASH_MODE must be bootstrap or release")
 pending=[a for a in addons if a.get("sha256") is None]
+native_policy=json.loads((root/'runtime/manifest/native-artifacts.json').read_text())
 if mode == "bootstrap":
     if len(pending) != len(addons) or any(a.get("status") != "output-hash-pending-first-CI-build" for a in pending):
         raise SystemExit("bootstrap requires every addon hash to be explicitly pending")
+    if native_policy.get('release_ready') is not False:
+        raise SystemExit("bootstrap packaging requires release_ready=false")
 elif pending:
-    raise SystemExit("release packaging requires all six addon output hashes to be pinned")
+    raise SystemExit("release packaging requires all addon output hashes to be pinned")
+elif native_policy.get('release_ready') is not True:
+    raise SystemExit("release packaging requires native-artifact manifest release_ready=true")
 runtime=runtime_doc['runtime']
 shim=runtime_doc['platform_shim']
 shim_path=payload/shim['artifact']
 if not shim_path.is_file() or sha(shim_path) != shim['sha256']:
     raise SystemExit('Platform shim missing or SHA-256 mismatch')
+for helper in runtime_doc.get('additional_shims', []):
+    helper_path=payload/'runtime'/pathlib.Path(helper['artifact']).name
+    if not helper_path.is_file() or sha(helper_path) != helper['sha256']:
+        raise SystemExit(f"Runtime helper missing or SHA-256 mismatch: {helper['name']}")
 node=payload/'runtime/bin/node'
 actual=sha(node)
 if actual != runtime['sha256']:
@@ -86,19 +100,6 @@ for addon in addons:
         print("BOOTSTRAP_HASH_PENDING {} {}".format(addon["name"],actual))
     elif actual != expected_hash:
         raise SystemExit("Addon SHA-256 mismatch: {}: expected {}, got {}".format(addon["name"],expected_hash,actual))
-patches=json.loads((root/'runtime/manifest/patches.json').read_text())['patches']
-for patch in patches:
-    descriptor=root/patch['file']
-    if sha(descriptor) != patch['sha256']:
-        raise SystemExit(f'Patch descriptor SHA-256 mismatch: {patch["id"]}')
-    detail=json.loads(descriptor.read_text())
-    target=server/detail['target_file']
-    if not target.is_file(): raise SystemExit(f'Missing patched server file: {target}')
-    actual=sha(target)
-    expected=detail['expected_result_sha256']
-    if actual != expected:
-        raise SystemExit(f'Patched server file SHA-256 mismatch: {patch["id"]}: expected {expected}, got {actual}')
-
 control_template=(root/'packaging/termux/control.in').read_text()
 control_depends=next((line.split(':',1)[1].strip() for line in control_template.splitlines() if line.startswith('Depends:')), '')
 expected_depends=', '.join(json.loads((root/'runtime/manifest/runtime.json').read_text())['external_termux_dependencies'])
@@ -115,10 +116,37 @@ expected_commit=next(iter(expected_commits))
 expected_version=next(iter(expected_versions))
 if product.get('commit') != expected_commit or product.get('version') != expected_version:
     raise SystemExit(f'VS Code Server identity mismatch: expected {expected_version}/{expected_commit}, got {product.get("version")!r}/{product.get("commit")!r}')
-print('Staged runtime, six native module files, addon hash mode, patch descriptors and server commit verified.')
+print('Staged runtime, {} native module files, addon hashes and server identity verified.'.format(len(addons)))
 PY
 
-mkdir -p "$OUT"
+# A target may have several ordered patches. Verify the final result hash once
+# per target, while the patch tool validates descriptor hashes and chain links.
+python3 "$ROOT/tools/apply_patches.py" \
+  --server-root "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/patches.json" \
+  --patch-dir "$ROOT/dependencies/patches" \
+  --repo-root "$ROOT" \
+  --verify-final
+
+# Packaging is a public entrypoint too: do not trust a caller-provided stage to
+# have passed the assembly pipeline's Model 3 and final ELF checks. Exact
+# final patch-chain hashes were checked above, so only now alter server-main.js.
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$PAYLOAD/server" --apply
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$PAYLOAD/server" --remove-package
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$PAYLOAD/server" --verify
+python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+  "$PAYLOAD/server" \
+  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify
+python3 "$ROOT/ci/native-artifact-policy.py" \
+  "$PAYLOAD/server" \
+  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
+  --replacement-root "$PAYLOAD" \
+  --exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
+  --verify-final
+bash "$ROOT/ci/check-bionic-elf.sh" "$PAYLOAD"
+python3 "$ROOT/ci/audit-icu-symbols.py" "$PAYLOAD"
+
 PKGROOT="$(mktemp -d "${TMPDIR:-/tmp}/vscode-bionic-deb.XXXXXXXX")"
 trap 'rm -rf "$PKGROOT"' EXIT
 TERMUX_PACKAGE_PREFIX="$PKGROOT/data/data/com.termux/files/usr"
@@ -141,6 +169,7 @@ chmod 0755 "$PKGROOT/DEBIAN"
 find "$PKGROOT" -type d -exec chmod 0755 {} +
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
 find "$PKGROOT" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+bash "$ROOT/ci/check-bionic-elf.sh" "$PKGROOT"
 
 PACKAGE="$OUT/vscode-server-bionic_${VERSION}_aarch64.deb"
 dpkg-deb --root-owner-group --uniform-compression --compression=xz --threads-max=1 --build "$PKGROOT" "$PACKAGE"

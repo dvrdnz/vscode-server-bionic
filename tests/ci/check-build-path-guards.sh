@@ -14,6 +14,15 @@ mkdir -p "$PREFIX/tmp"
 
 vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp" "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null
 
+# WORK_DIR is recursively deleted before assembly. It must not be TMPDIR or
+# an ancestor of TMPDIR, even when OUT_DIR is a safe sibling.
+if vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp/work" "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
+  echo 'ERROR: WORK_DIR equal to TMPDIR was accepted' >&2; exit 1
+fi
+if vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp/work/tmp" "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
+  echo 'ERROR: WORK_DIR containing TMPDIR was accepted' >&2; exit 1
+fi
+
 rejects() {
   local path="$1"
   if vscode_bionic_guard_paths "$ROOT" "$PREFIX" "$PREFIX/tmp" "$path" "$path/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
@@ -41,4 +50,4 @@ fi
 if vscode_bionic_guard_paths "$ROOT" "$PREFIX" /tmp "$PREFIX/tmp/work" "$PREFIX/tmp/work/stage" "$PREFIX/tmp/out" >/dev/null 2>&1; then
   echo "ERROR: external TMPDIR was accepted" >&2; exit 1
 fi
-printf "%s\n" "PASS: TMPDIR and build paths stay inside isolated PREFIX/tmp; system/source paths and symlink escapes are rejected"
+printf "%s\n" "PASS: TMPDIR and build paths stay isolated; WORK_DIR cannot delete TMPDIR; system/source paths and symlink escapes are rejected"

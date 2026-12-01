@@ -4,7 +4,9 @@
 
 The release artifact is a prebuilt Termux AArch64 `.deb`. The target device must
 not compile Rust/C++ or download build dependencies during installation. The
-package installs under `$PREFIX` and does not modify `$HOME/.vscode-server`.
+package installs under `$PREFIX`; its Node wrapper forces `VSCODE_AGENT_FOLDER`
+to the package-owned `.vscode-server` tree and does not reuse or modify
+`$HOME/.vscode-server`.
 
 ## Build entrypoint
 
@@ -27,53 +29,93 @@ The complete lock-file byte sequence is SHA-256-pinned in
 activity. Updating `ci/toolchain.lock.json` therefore requires an intentional,
 reviewed update of that digest and its regression test. `TMPDIR` is resolved
 through symlinks and must remain at or below `$PREFIX/tmp`; it is validated
-before `mkdir -p` creates it. Both independent Docker invocations explicitly
-pass the pinned `TERMUX_IMAGE` value into the container.
+before `mkdir -p` creates it. `WORK_DIR` is also forbidden from equaling or
+containing `TMPDIR`, because assembly recursively removes `WORK_DIR` before
+building. Both independent Docker invocations explicitly pass the pinned
+`TERMUX_IMAGE` value into the container.
 
 The assembly stages are:
 
 1. Install and version-check the Termux toolchain: Node 24.22.3, bootstrap
    npm 12.2.3, npm CLI 11.20.0 pinned by Git commit, its lockfile-pinned
-   node-gyp 12.4.0, Clang 21.1.8, Rust 1.100.0, the separately pinned
+   node-gyp 12.4.0, Clang 21.1.8, Rust 1.100.1, the separately pinned
    `rust-std-aarch64-linux-android` package 1.100.0-1, Python 3.14.10,
    CMake 4.5.1 and GNU Make 4.4.1. The Android target `std`, `core` and `alloc`
-   `.rlib` files are checked before compilation.
+   `.rlib` files are checked before compilation. The Termux `getconf` package (0.6-1) is installed and checked; the runtime
+   package depends on it because Remote-SSH bootstrap queries `getconf LONG_BIT`.
+   The MIT krb5 package
+   (`krb5` 1.22.3) is installed at its pinned version as well: it supplies
+   the `gssapi/gssapi.h` headers and runtime libraries for the kerberos
+   build. The addon is linked against the Termux-provided SONAMEs; its
+   transitive `libcom_err.so.3` dependency is resolved by the Termux loader.
 2. Download the Node 24.22.3 and ICU 79.1 Termux packages and verify their
    package SHA-256 values from `runtime/manifest/runtime.json`.
 3. Download the official VS Code Server 1.148.0 Linux AArch64 archive for the
    commit in `runtime/manifest/patches.json`; extract safely and verify both
    version and commit in `product.json` before touching server files.
-4. Apply both exact-byte patches. Each patch checks descriptor hash, upstream
-   source hash, replacement occurrence count and resulting file hash. A base
-   mismatch aborts; no fuzzy patching is permitted.
-5. Fetch the five upstream addon sources from full Git commit pins or the
+4. Apply all four exact-byte patches: three to `out/server-main.js` and one
+   to `extensionHostProcess.js`. Each patch checks descriptor
+   hash, expected source hash (upstream for the first patch and the preceding
+   result for chained patches), replacement occurrence count and resulting
+   hash. A base mismatch aborts; no fuzzy patching is permitted. The package
+   builder verifies the final result hash once per target (the last hash in each
+   ordered chain) before applying the separate signature policy. That policy
+   patches the compiled `downloadExtension()`
+   method in `out/server-main.js` to force its mutable verification parameter to false
+   immediately before the downloader call and later rejection branch. This
+   overrides the client-side setting for this server profile. The transform
+   fails closed unless exactly one compiled downloader call and its reused
+   verification flag are found. Its synthetic regression fixture passes, but
+   the exact downloaded 1.148.0 bundle must still validate this integration.
+5. Exclude the GitHub Copilot extension and apply the exact native ELF policy.
+   The policy removes the `vsce-sign` ELF. The package builder then applies the
+   signature call-site transform and removes the now-unused
+   `@vscode/vsce-sign` package. Bootstrap mode permits a non-release payload
+   only if every ELF has a resolved disposition.
+6. Fetch the six upstream addon sources from full Git commit pins or the
    npm tarball with its SHA-512 SRI. For Git dependencies, initialize and verify
    all recursively pinned submodules before compilation (including spdlog's
    vendored header dependency). Verify each source package and the matching
    package in the server archive. Fetch only the exact, SRI-pinned
    `node-addon-api` headers needed by each build; runtime JS dependencies remain
    those from the official server archive. Compile against the pinned Termux
-   Node headers using the pinned node-gyp source lock.
-6. Run Rust tests and build the project `vsda` Node-API addon using the
-   committed `Cargo.lock` and `--locked`; run its WASM interop tests. The Rust
-   compiler and Android target standard-library package are version-checked
-   independently to prevent mixed toolchain installations.
-7. Stage Node, ICU libraries, the Linux-platform compatibility shim, the
-   official server tree and all six native modules. Remove any glibc/musl
+   Node headers using the pinned node-gyp source lock. The kerberos addon is
+   built in link mode (`--kerberos_use_rtld=false`), so the linker records the
+   SONAMEs of the MIT krb5 libraries it actually uses. The upstream package
+   would otherwise load `libcom_err.so.2` by name, which Termux does not ship:
+   MIT krb5 1.22.3 provides `libcom_err.so.3`.
+7. Run Rust unit tests and build the project `vsda` Node-API addon using the
+   committed `Cargo.lock` and `--locked`. Run the committed N-API/CLI smoke test;
+   it verifies exports, round trips, tamper rejection and short-input behavior
+   without depending on local reverse-engineering artifacts. The separate
+   C++/WASM interoperability evidence remains a manual research result, not a
+   CI build dependency. The Rust compiler and Android target standard-library
+   package are version-checked independently.
+8. Stage Node, ICU libraries, the Linux-platform compatibility shim, the
+   official server tree and all seven native modules. Remove any glibc/musl
    optional `@parcel/watcher` prebuild packages so its pinned loader falls back
-   to the locally built Bionic `build/Release/watcher.node`. Run module
+   to the locally built Bionic `build/Release/watcher.node`. The runtime preload
+   switches only subscriptions whose native backend reports inotify exhaustion
+   to recursive Node `fs` polling. The fallback does not use `fs.watch` and
+   therefore does not allocate inotify watches. Remove the upstream glibc copy
+   of the kerberos addon that the official archive keeps
+   under `build/Release/obj.target/`, reject a kerberos build that carries
+   glibc symbol versions, and require every dynamic dependency of the kerberos
+   addon to be resolvable from the Termux prefix. Run module
    load/functional smoke tests and inspect ELF architecture, interpreter and
    dynamic dependencies for glibc requirements.
-8. Select addon hash mode automatically from the manifest. When all six output
-   hashes are explicitly pending, build a non-release `+bootstrap` package and
+9. Select addon hash mode automatically from the manifest. When all seven output
+   hashes are explicitly pending, apply and verify the resolved ELF policy in
+   bootstrap mode while keeping `release_ready=false`, then build a non-release
+   `~bootstrap` package and
    emit `addon-output-hashes.json` with the hashes of the actual staged `.node`
-   files. Once all six hashes have been reviewed and committed to the manifest,
+   files. Once all seven hashes have been reviewed and committed to the manifest,
    the same entrypoint selects release mode and refuses any pending or
    mismatched hash. A mixed pinned/pending manifest is rejected.
-9. Recheck runtime, addon, patch and server identity data, build the `.deb`,
+10. Recheck runtime, addon, patch and server identity data, build the `.deb`,
    install it in the Termux container, verify the bundled Node/platform shim,
    and remove it. A sentinel confirms that `$HOME/.vscode-server` is unchanged.
-10. Repeat the complete build in a second clean container. Require the two
+11. Repeat the complete build in a second clean container. Require the two
     `.deb` files, build provenance and addon-output hash reports to be
     byte-for-byte identical, then upload the package, checksums, provenance and
     bootstrap hash report.
@@ -83,13 +125,27 @@ The assembly stages are:
 The source versions, Node/ICU package hashes and header-package SRI values are
 pinned. Addon output hashes are learned only from the actual Bionic build
 artifacts during the first bootstrap build; they are not guessed from upstream
-source or device-probe files. The `+bootstrap` package is a diagnostic build
-artifact, not a release. Promote its six hashes into
-`runtime/manifest/addons.json`, review the diff, and rerun the pipeline in
-release mode before considering a release.
+source or device-probe files. The `~bootstrap` package is a diagnostic build
+artifact, not a release. CI also publishes a deterministic `icu-symbol-report.txt`
+that records legacy ICU-60 references found in the staged payload. The signature policy is part of the build provenance;
+no extension-signature or publisher-certificate requirement is imposed in the
+Bionic profile. `native-artifacts.json` requires fifteen independent evidence
+flags: complete Termux assembly, all seven addon hashes pinned, two clean builds
+byte-identical, device package install/remove, device runtime smoke, device
+Remote-SSH, a real Kerberos Negotiate challenge, exact upstream signature-bundle
+validation, Remote-SSH `getconf`, large-workspace watcher fallback, ICU warning
+resolution, kept-native ABI proof, PTY lifecycle, extension installation, and
+package upgrade/rollback. `tools/validate_manifests.py` prevents
+`release_ready=true` while any flag is false or any kept ELF ABI is unknown.
+Promote hashes only after review and complete every evidence gate before release.
 
-The Termux container is pinned by digest; compiler and package-manager versions
-are checked. The official server archive is commit-pinned and its whole-archive
+The Termux container is pinned by digest. Node, ICU, npm, Clang, Rust, the
+Android Rust std package, Python, CMake, Make and krb5 are version-checked;
+other helper/package-manager versions are recorded in provenance but are not
+all independently pinned in the lock. The two clean builds must therefore
+still compare byte-for-byte. Assembly also refuses a dirty Git worktree and
+records `source_worktree_clean=true`, so `source_commit` cannot silently omit
+uncommitted source changes. The official server archive is commit-pinned and its whole-archive
 SHA-256 is pinned in `ci/toolchain.lock.json`; the build verifies that digest
 before safe extraction, then verifies `product.json` and both patched-file
 hashes. The build intentionally fails if a pinned package is unavailable or a
@@ -102,6 +158,11 @@ independent builds from the same commit with matching `.deb` hashes. Device
 installation, update/removal behavior and a real Remote-SSH connection remain
 separate release gates.
 
-The patch descriptors declare `base_provenance: verified_upstream`. The build
-verifies the exact source SHA-256 values against the downloaded official server
-archive before applying either patch; any mismatch stops the build.
+The first patch for each target declares `base_provenance: verified_upstream`.
+Every later patch to the same target names the preceding patch result with
+`verified_prior_patch:<patch-id>`. The validator checks those provenance links
+and source/result SHA-256 continuity; the application tool verifies every
+intermediate result against the downloaded, whole-archive-pinned server tree.
+
+
+The full historical regression inventory and per-item evidence status is maintained in [REGRESSION-TRACKER.md](../REGRESSION-TRACKER.md). The source tarball intentionally omits `.git`; the assembly requires an existing clean Git checkout for truthful source provenance. It is a source snapshot, not a directly buildable checkout.

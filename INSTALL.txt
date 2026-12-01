@@ -1,0 +1,28 @@
+Consolidated Bionic Model 3 candidate
+
+This snapshot already contains the exact-byte server patches, extension
+exclusions, Copilot shim removal, Kerberos Bionic build integration, and the
+permanent Bionic extension-signature policy. Do not apply earlier one-off
+migration archives over this snapshot.
+
+The Bionic profile does not require extension signatures or publisher
+certificates. The compiled `downloadExtension()` method in `out/server-main.js`
+forces its local verification flag to `false` immediately before the downloader
+call and the later rejection branch. The complete `@vscode/vsce-sign` package is
+then removed. This server-side policy overrides the client setting; it does not
+change the client-side UI default.
+
+Validate locally without downloading or building:
+
+  python3 tools/validate_manifests.py
+  python3 -m unittest discover -s tests -v
+  bash tests/ci/check-bionic-extension-signatures.sh
+  bash tests/ci/check-bionic-extension-exclusions.sh
+  bash tests/ci/check-native-artifact-policy.sh
+  bash tests/ci/check-model3-contract.sh
+  bash tests/ci/check-pipeline-contract.sh
+  bash tests/packaging/check-build-deb-fails-closed.sh
+
+The native ELF inventory has no unresolved or conditional dispositions. This
+is not yet a release: all seven native-addon output hashes are pending the first
+complete Termux AArch64 CI build, and device integration remains unverified.

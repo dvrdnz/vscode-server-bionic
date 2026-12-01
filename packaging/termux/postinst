@@ -1,8 +1,17 @@
 #!/data/data/com.termux/files/usr/bin/sh
 set -eu
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+export PATH="$PREFIX/bin:$PATH"
 PKGROOT="$PREFIX/lib/vscode-server-bionic"
 COMMIT="@SERVER_COMMIT@"
+command -v getconf >/dev/null 2>&1 || {
+  echo "vscode-server-bionic: getconf is required for Remote-SSH bootstrap" >&2
+  exit 1
+}
+[ "$(getconf LONG_BIT)" = "64" ] || {
+  echo "vscode-server-bionic: getconf LONG_BIT must report 64" >&2
+  exit 1
+}
 [ -x "$PKGROOT/runtime/bin/node" ] || {
   echo "vscode-server-bionic: bundled Node runtime missing" >&2
   exit 1
@@ -21,6 +30,11 @@ NODE_VERSION="$("$NODE" --version)"
 NODE_PLATFORM="$("$NODE" -p 'process.platform')"
 [ "$NODE_PLATFORM" = "linux" ] || {
   echo "vscode-server-bionic: platform shim did not report linux: $NODE_PLATFORM" >&2
+  exit 1
+}
+NODE_AGENT_FOLDER="$("$NODE" -p 'process.env.VSCODE_AGENT_FOLDER')"
+[ "$NODE_AGENT_FOLDER" = "$PKGROOT/.vscode-server" ] || {
+  echo "vscode-server-bionic: server data folder is not isolated: $NODE_AGENT_FOLDER" >&2
   exit 1
 }
 mkdir -p "$PREFIX/bin"
