@@ -25,6 +25,27 @@ grep -Fq 'dpkg-query -W -f='"'"'${Version}'"'"' rust-std-aarch64-linux-android' 
 grep -Fq 'vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"' "$ASSEMBLY" || {
   echo 'ERROR: assembly does not enforce the pinned container guard' >&2; exit 1;
 }
+grep -Fq 'source "$ROOT/ci/source-provenance.sh"' "$ASSEMBLY" || {
+  echo 'ERROR: assembly does not use the verified source-provenance resolver' >&2; exit 1;
+}
+grep -Fq 'SOURCE_COMMIT="$(vscode_bionic_resolve_source_commit "$ROOT")"' "$ASSEMBLY" || {
+  echo 'ERROR: assembly does not resolve source identity before building' >&2; exit 1;
+}
+[[ "$(grep -Fc 'BIONIC_SOURCE_COMMIT="$SOURCE_COMMIT"' "$WORKFLOW")" -eq 2 ]] || {
+  echo 'ERROR: both independent container builds must receive the host-verified source commit' >&2; exit 1;
+}
+[[ "$(grep -Fc 'BIONIC_SOURCE_WORKTREE_CLEAN=true' "$WORKFLOW")" -eq 2 ]] || {
+  echo 'ERROR: both container builds must receive the host clean-worktree assertion' >&2; exit 1;
+}
+[[ "$(grep -Fc 'bash /workspace/ci/assemble-termux-runtime.sh' "$WORKFLOW")" -eq 2 ]] || {
+  echo 'ERROR: both builds must execute the read-only mounted source tree directly' >&2; exit 1;
+}
+if grep -Fq 'cp -a /workspace/.' "$WORKFLOW"; then
+  echo 'ERROR: workflow still copies the Git checkout into the Termux container' >&2; exit 1
+fi
+grep -Fq 'git status --porcelain --untracked-files=all' "$WORKFLOW" || {
+  echo 'ERROR: GitHub runner does not reject a dirty source worktree before Docker' >&2; exit 1;
+}
 guard_line="$(grep -nF 'vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"' "$ASSEMBLY" | cut -d: -f1)"
 pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 [[ -n "$guard_line" && -n "$pkg_update_line" && "$guard_line" -lt "$pkg_update_line" ]] || {
@@ -93,11 +114,14 @@ grep -Fq 'bash tests/ci/check-toolchain-bootstrap.sh' "$WORKFLOW" || {
 grep -Fq 'ADDON_HASH_MODE="${ADDON_HASH_MODE:-auto}"' "$ASSEMBLY" || {
   echo 'ERROR: addon hash mode does not auto-select bootstrap/release' >&2; exit 1;
 }
-grep -Fq 'source Git worktree must be clean' "$ASSEMBLY" || {
+grep -Fq 'source Git worktree must be clean' "$ROOT/ci/source-provenance.sh" || {
   echo 'ERROR: build provenance can claim a commit while the source worktree is dirty' >&2; exit 1;
 }
 grep -Fq 'source_worktree_clean=true' "$ASSEMBLY" || {
   echo 'ERROR: build provenance does not record clean source state' >&2; exit 1;
+}
+grep -Fq 'SOURCE_DATE_EPOCH must be a non-negative Unix timestamp' "$ASSEMBLY" || {
+  echo 'ERROR: deterministic build timestamp is not validated' >&2; exit 1;
 }
 grep -Fq 'OUT_DIR must be empty before a build' "$ASSEMBLY" || {
   echo 'ERROR: assembly can reuse stale output artifacts' >&2; exit 1;

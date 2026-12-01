@@ -3,11 +3,8 @@ set -Eeuo pipefail
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail 'assembly requires a Git checkout'
-GIT_STATUS="$(git -C "$ROOT" status --porcelain --untracked-files=all)" || fail 'cannot inspect source Git worktree state'
-if [[ -n "$GIT_STATUS" ]]; then
-  fail 'source Git worktree must be clean; commit intended source changes before building'
-fi
+source "$ROOT/ci/source-provenance.sh"
+SOURCE_COMMIT="$(vscode_bionic_resolve_source_commit "$ROOT")" || fail 'cannot establish clean source provenance'
 TERMUX_SYSTEM_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
 export TMPDIR
@@ -171,6 +168,7 @@ ACTUAL_NODE_SHA="$(sha256sum "$NODE" | awk '{print $1}')"
 log 'Configure deterministic build environment'
 export TZ=UTC LC_ALL=C.UTF-8 LANG=C.UTF-8 ZERO_AR_DATE=1
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1795910400}"
+[[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]] || fail "SOURCE_DATE_EPOCH must be a non-negative Unix timestamp: $SOURCE_DATE_EPOCH"
 export CC=clang CXX=clang++ npm_config_arch=arm64
 export npm_config_nodedir="$TERMUX_PREFIX"
 export NODE_OPTIONS="--require=$ROOT/runtime/platform-linux-quiet.cjs"
@@ -538,7 +536,6 @@ mapfile -t PACKAGE_FILES < <(find "$OUT" -maxdepth 1 -type f -name '*.deb' -prin
 PACKAGE_FILE="${PACKAGE_FILES[0]}"
 SERVER_ARCHIVE_SHA256="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64.tar.gz" | awk '{print $1}')"
 PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
-SOURCE_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 {
   printf 'source_commit=%s\n' "$SOURCE_COMMIT"
   printf 'source_worktree_clean=true\n'

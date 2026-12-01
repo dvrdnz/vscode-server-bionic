@@ -24,6 +24,16 @@ Python's installed version is then checked against the lock file. The
 `.github/workflows/ci.yml` workflow runs metadata/static gates and then this
 build.
 
+Source provenance is resolved on the GitHub runner, not by assuming that Git
+is present in the freshly bootstrapped Termux image. The runner rejects a dirty
+checkout, obtains the full commit SHA and commit timestamp, and passes both to
+the container. The assembly validates the supplied SHA and the explicit clean
+worktree assertion, records that identity in build metadata, and runs directly
+from the read-only `/workspace` mount. Local assembly without those CI values
+still requires a real clean Git checkout. This ordering is required because
+`git` is installed as a build dependency inside the Termux container and is
+not available during the initial bootstrap.
+
 The complete lock-file byte sequence is SHA-256-pinned in
 `ci/toolchain-lock.sh` and verified before the image guard or package-manager
 activity. Updating `ci/toolchain.lock.json` therefore requires an intentional,
@@ -143,9 +153,10 @@ The Termux container is pinned by digest. Node, ICU, npm, Clang, Rust, the
 Android Rust std package, Python, CMake, Make and krb5 are version-checked;
 other helper/package-manager versions are recorded in provenance but are not
 all independently pinned in the lock. The two clean builds must therefore
-still compare byte-for-byte. Assembly also refuses a dirty Git worktree and
-records `source_worktree_clean=true`, so `source_commit` cannot silently omit
-uncommitted source changes. The official server archive is commit-pinned and its whole-archive
+still compare byte-for-byte. The GitHub runner refuses a dirty Git worktree;
+the assembly records the host-verified source identity and
+`source_worktree_clean=true`. The local fallback refuses a dirty checkout.
+`SOURCE_DATE_EPOCH` must be a non-negative Unix timestamp. The official server archive is commit-pinned and its whole-archive
 SHA-256 is pinned in `ci/toolchain.lock.json`; the build verifies that digest
 before safe extraction, then verifies `product.json` and both patched-file
 hashes. The build intentionally fails if a pinned package is unavailable or a
@@ -165,4 +176,4 @@ and source/result SHA-256 continuity; the application tool verifies every
 intermediate result against the downloaded, whole-archive-pinned server tree.
 
 
-The full historical regression inventory and per-item evidence status is maintained in [REGRESSION-TRACKER.md](../REGRESSION-TRACKER.md). The source tarball intentionally omits `.git`; the assembly requires an existing clean Git checkout for truthful source provenance. It is a source snapshot, not a directly buildable checkout.
+The full historical regression inventory and per-item evidence status is maintained in [REGRESSION-TRACKER.md](../REGRESSION-TRACKER.md). Source tarballs intentionally omit `.git`; CI builds remain reproducible because the runner supplies a verified commit identity and timestamp. A source snapshot can be assembled only when its provenance values are supplied by a trusted caller; otherwise local assembly requires a clean Git checkout.

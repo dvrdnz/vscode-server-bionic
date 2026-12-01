@@ -55,3 +55,42 @@ The earlier Termux checkout output in this conversation reported `7 replace / 13
 ## Release state
 
 `release_ready` remains `false`. Seven addon output hashes are pending and all 15 required build/device evidence gates remain open. The bootstrap candidate is not a release. No claim is made for Kerberos Negotiate, Remote-SSH on a physical device, ICU compatibility, large-workspace watcher performance, extension installation, or upgrade/rollback behavior.
+
+
+## Follow-up pipeline provenance correction — 2026-12-01
+
+The latest supplied Actions log showed a successful Termux bootstrap followed
+by `ERROR: assembly requires a Git checkout`. Source inspection established
+that `ci/assemble-termux-runtime.sh` invoked `git rev-parse` before its later
+`pkg install` step installed Git. The bootstrap log listed the installed
+postinst packages and did not list Git. The previous theory that `cp -a
+/workspace/.` necessarily omitted `.git` was not supported: that command copies
+dotfiles when they are present.
+
+The pipeline now resolves the clean commit and timestamp on the GitHub runner,
+passes them as verified source-provenance inputs, mounts the checkout read-only
+at `/workspace`, and invokes the assembly from that mount. Local builds without
+those inputs still require a clean Git checkout. `SOURCE_DATE_EPOCH` is checked
+for a non-negative integer value.
+
+Additional checks completed on the corrected tree:
+
+- Source-provenance regression: PASS, including a simulated bootstrap PATH with
+  no Git executable, malformed SHA rejection, clean assertion rejection, and
+  local clean/dirty Git fallback.
+- End-to-end pipeline contract: PASS, including both source-identity handoffs,
+  host dirty-tree checks, direct read-only source execution, and no copied
+  source checkout.
+- Python unit tests: PASS, 17/17.
+- Manifest validation: PASS, seven manifests.
+- Node watcher fallback test: PASS.
+- Bash/POSIX shell syntax, Python compilation, JSON parsing, Node syntax, and
+  YAML parsing for all three workflows: PASS.
+- The 14 shell contract suites were executed individually; all completed with
+  PASS, including build-path, container, bootstrap, ELF, ICU, native artifact,
+  extension exclusion/signature, Model 3, pipeline/provenance, packaging,
+  Termux-prefix, and getconf contracts.
+
+No Termux AArch64 assembly, native compilation, `.deb`, two-build reproducibility
+comparison, or physical-device validation was performed. The 15 release gates
+and seven addon output hashes remain pending; this is not a release-ready build.

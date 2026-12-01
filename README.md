@@ -98,6 +98,7 @@ See:
 - [Verification status](docs/VERIFICATION.md)
 - [Regression tracker (2026-12-01)](REGRESSION-TRACKER.md)
 - [Independent archive audit (2026-12-01)](ARCHIVE-DEEP-AUDIT-20261201.md)
+- [Forensic project reconstruction (2026-12-01)](FORENSIC-RECONSTRUCTION-20261201.md)
 - [Release contract](docs/RELEASE.md)
 
 ## License
