@@ -61,11 +61,11 @@ grep -Fq 'git status --porcelain --untracked-files=all' "$WORKFLOW" || {
   echo 'ERROR: GitHub runner does not reject a dirty source worktree before Docker' >&2; exit 1;
 }
 guard_line="$(grep -nF 'vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"' "$ASSEMBLY" | cut -d: -f1)"
-pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+pkg_update_line="$(grep -nF 'apt-get update' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 [[ -n "$guard_line" && -n "$pkg_update_line" && "$guard_line" -lt "$pkg_update_line" ]] || {
-  echo 'ERROR: container guard must run before pkg update' >&2; exit 1;
+  echo 'ERROR: container guard must run before the package index update' >&2; exit 1;
 }
-pkg_install_line="$(grep -nF 'pkg install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+pkg_install_line="$(grep -nF 'apt-get install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 python_need_line="$(grep -nF 'need python3' "$ASSEMBLY" | cut -d: -f1)"
 first_python_lock_read_line="$(grep -nF '="$(get_toolchain ' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 lock_parser_line="$(grep -nF 'source "$ROOT/ci/toolchain-lock.sh"' "$ASSEMBLY" | cut -d: -f1)"
@@ -322,6 +322,21 @@ grep -Fq 'is not the repository candidate' "$ASSEMBLY" || {
 grep -Fq "awk -F'|' '{ version=\$2; gsub" "$ASSEMBLY" || {
   echo 'ERROR: the availability check does not read the version from the padded madison field' >&2; exit 1;
 }
+grep -Fq 'vscode_bionic_get_termux_repository "$TOOLCHAIN_LOCK"' "$ASSEMBLY" || {
+  echo 'ERROR: the build does not read the pinned Termux repository from the toolchain lock' >&2; exit 1;
+}
+grep -Fq 'apt-get update' "$ASSEMBLY" || {
+  echo 'ERROR: the build does not update the package index from the pinned repository' >&2; exit 1;
+}
+grep -Fq 'apt-get install -y' "$ASSEMBLY" || {
+  echo 'ERROR: the build does not install the build dependencies from the pinned repository' >&2; exit 1;
+}
+if grep -Eq '^[[:space:]]*pkg[[:space:]]+(update|install)' "$ASSEMBLY"; then
+  echo 'ERROR: the build uses the Termux package wrapper, which replaces the repository with a random mirror' >&2; exit 1
+fi
+grep -Fq 'termux_repository' "$ROOT/ci/toolchain.lock.json" || {
+  echo 'ERROR: the toolchain lock does not pin the Termux repository' >&2; exit 1;
+}
 if grep -Fq "awk -F'[|[:space:]]+'" "$ASSEMBLY"; then
   echo 'ERROR: the availability check still reads the version from a fixed field index' >&2; exit 1
 fi
@@ -353,10 +368,10 @@ while IFS= read -r tracked_path; do
   esac
 done < <(git ls-files)
 preflight_line="$(grep -nF 'require_termux_candidate nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
-pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
-pkg_install_line="$(grep -nF 'pkg install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+pkg_update_line="$(grep -nF 'apt-get update' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+pkg_install_line="$(grep -nF 'apt-get install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 [[ -n "$preflight_line" && -n "$pkg_update_line" && -n "$pkg_install_line" ]] &&
   [[ "$pkg_update_line" -lt "$preflight_line" && "$preflight_line" -lt "$pkg_install_line" ]] || {
-  echo 'ERROR: the package pin preflight must run after pkg update and before pkg install' >&2; exit 1;
+  echo 'ERROR: the package pin preflight must run after the index update and before the installation' >&2; exit 1;
 }
 printf '%s\n' 'PASS: submodule, Rust std pin, container guard, getconf, watcher fallback, bootstrap/release, packaging, sentinel, hash-report, signature-policy, package-pin preflight and kerberos runtime-loading contracts'

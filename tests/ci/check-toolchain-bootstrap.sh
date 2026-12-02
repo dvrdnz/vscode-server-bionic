@@ -18,6 +18,7 @@ EXPECTED_STD='1.100.1'
 EXPECTED_RUSTC='1.100.1'
 EXPECTED_GETCONF='0.6-1'
 EXPECTED_NODE='24.22.3'
+EXPECTED_REPOSITORY='https://packages-cf.termux.dev/apt/termux-main stable main'
 
 # The early lock reader must work with no Python executable available.
 mkdir -p "$TMP/no-python"
@@ -38,6 +39,10 @@ PATH="$ORIGINAL_PATH"
 # "invalid toolchain lock section/key".
 [[ "$(vscode_bionic_lock_get_string "$LOCK" termux_packages nodejs-lts)" == "$EXPECTED_NODE" ]] || {
   printf 'ERROR: the early lock reader rejects a hyphenated Termux package name\n' >&2
+  exit 1
+}
+[[ "$(vscode_bionic_get_termux_repository "$LOCK")" == "$EXPECTED_REPOSITORY" ]] || {
+  printf 'ERROR: the early lock reader does not return the pinned Termux repository\n' >&2
   exit 1
 }
 for invalid_key in 'nodejs lts' 'nodejs.lts' 'nodejs/lts' 'nodejs*' ''; do
@@ -141,6 +146,34 @@ rejects "$TMP/nested-value.json" termux_container image
 
 rejects "$TMP/valid.json" missing_section image
 rejects "$TMP/valid.json" termux_container missing_key
+
+cat > "$TMP/plain-http-repository.json" <<'JSON'
+{
+  "termux_repository": {
+    "url": "http://packages-cf.termux.dev/apt/termux-main",
+    "suite": "stable",
+    "component": "main"
+  }
+}
+JSON
+if vscode_bionic_get_termux_repository "$TMP/plain-http-repository.json" >/dev/null 2>&1; then
+  printf 'ERROR: a plain-http Termux repository URL was accepted\n' >&2
+  exit 1
+fi
+
+cat > "$TMP/bad-suite-repository.json" <<'JSON'
+{
+  "termux_repository": {
+    "url": "https://packages-cf.termux.dev/apt/termux-main",
+    "suite": "stable;rm -rf /",
+    "component": "main"
+  }
+}
+JSON
+if vscode_bionic_get_termux_repository "$TMP/bad-suite-repository.json" >/dev/null 2>&1; then
+  printf 'ERROR: an invalid Termux repository suite was accepted\n' >&2
+  exit 1
+fi
 
 cat > "$TMP/bad-digest.json" <<'JSON'
 {

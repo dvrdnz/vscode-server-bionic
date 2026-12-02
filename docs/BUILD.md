@@ -74,7 +74,17 @@ The assembly stages are:
    package manager. The availability check reads `apt-cache madison`, whose
    output pads the package name and the version to a fixed width and
    right-aligns both fields; the version is therefore read by splitting on the
-   pipe and trimming the field, never by a fixed field index. The Android target `std`, `core` and `alloc`
+   pipe and trimming the field, never by a fixed field index.
+
+The build does not use the Termux `pkg` wrapper. That wrapper replaces the apt
+source with a randomly chosen mirror before it updates the index and again
+before it installs, and mirrors can lag behind the canonical repository by
+days, so the pinned versions could be reported as unavailable although the
+canonical repository publishes them. The repository itself is pinned in
+`ci/toolchain.lock.json` (`termux_repository`), written into the apt source
+list before the index is updated, and the build uses `apt-get` directly. The
+lock digest covers the repository as well, so changing it requires a reviewed
+lock update. The Android target `std`, `core` and `alloc`
    `.rlib` files are checked before compilation. The compiler versions are
    read from the toolchain lock: the installed `clang` package version and
    the version in its banner are checked separately, because Termux reports

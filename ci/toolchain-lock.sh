@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # The early Termux bootstrap runs before Python is installed. Pin the complete
 # lock-file bytes so malformed or modified JSON cannot trigger package changes.
-VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='2eacd96796c3a1df391019ae0f5981ba0668270d83e6f3105a7b41ccd9528879'
+VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='89fa0f7ad8b8b6d419af62a746f3c248272581a7b9deda0964b364baf2bd0265'
 
 vscode_bionic_verify_toolchain_lock() {
   local lock_file="$1" actual
@@ -112,6 +112,26 @@ vscode_bionic_get_termux_image_ref() {
     return 1
   }
   printf '%s@%s\n' "$image" "$digest"
+}
+
+vscode_bionic_get_termux_repository() {
+  local lock_file="$1" url suite component
+  url="$(vscode_bionic_lock_get_string "$lock_file" termux_repository url)" || return 1
+  suite="$(vscode_bionic_lock_get_string "$lock_file" termux_repository suite)" || return 1
+  component="$(vscode_bionic_lock_get_string "$lock_file" termux_repository component)" || return 1
+  [[ "$url" =~ ^https://[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || {
+    printf 'ERROR: toolchain lock contains an invalid Termux repository URL\n' >&2
+    return 1
+  }
+  [[ "$suite" =~ ^[a-z0-9][a-z0-9-]*$ ]] || {
+    printf 'ERROR: toolchain lock contains an invalid Termux repository suite\n' >&2
+    return 1
+  }
+  [[ "$component" =~ ^[a-z0-9][a-z0-9-]*$ ]] || {
+    printf 'ERROR: toolchain lock contains an invalid Termux repository component\n' >&2
+    return 1
+  }
+  printf '%s %s %s\n' "$url" "$suite" "$component"
 }
 
 vscode_bionic_get_rust_std_version() {

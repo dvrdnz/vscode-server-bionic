@@ -94,10 +94,23 @@ GETCONF_VERSION="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packag
 vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
 vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TMPDIR" "$WORK" "$STAGE" "$OUT"
 mkdir -p "$TMPDIR"
-need pkg
+need apt-get
 need apt-cache
 log 'Install Termux build dependencies'
-pkg update -y
+# The Termux package wrapper replaces the apt source with a randomly chosen
+# mirror before it updates the index and again before it installs, and mirrors
+# can lag behind the canonical repository by days. The pinned package versions
+# are verified against that index, so the build pins the repository itself and
+# never lets the wrapper choose it.
+TERMUX_REPOSITORY="$(vscode_bionic_get_termux_repository "$TOOLCHAIN_LOCK")"
+read -r TERMUX_REPOSITORY_URL TERMUX_REPOSITORY_SUITE TERMUX_REPOSITORY_COMPONENT <<< "$TERMUX_REPOSITORY"
+TERMUX_SOURCES_DIR="$TERMUX_SYSTEM_PREFIX/etc/apt"
+TERMUX_SOURCES_LIST="$TERMUX_SOURCES_DIR/sources.list"
+mkdir -p "$TERMUX_SOURCES_DIR/sources.list.d"
+printf 'deb %s %s %s\n' \
+  "$TERMUX_REPOSITORY_URL" "$TERMUX_REPOSITORY_SUITE" "$TERMUX_REPOSITORY_COMPONENT" > "$TERMUX_SOURCES_LIST"
+rm -f "$TERMUX_SOURCES_DIR/sources.list.d/"*.list
+apt-get update
 
 log 'Verify that every pinned Termux package version is still available'
 # The bootstrap has no Python yet, so the pins are read with the Bash-only
@@ -113,7 +126,7 @@ require_termux_candidate npm "$preflight_npm"
 require_termux_candidate krb5 "$preflight_krb5"
 require_termux_available rust-std-aarch64-linux-android "$RUST_STD_ANDROID_VERSION"
 require_termux_available getconf "$GETCONF_VERSION"
-pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 "getconf=$GETCONF_VERSION" libc++
+apt-get install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 "getconf=$GETCONF_VERSION" libc++
 need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys
