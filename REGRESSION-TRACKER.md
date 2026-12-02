@@ -40,6 +40,8 @@ AArch64 target.
 
 | BIONIC-028 | The pinned Android Rust standard library `1.100.0-1` is no longer published by Termux, so `pkg install rust-std-aarch64-linux-android=1.100.0-1` fails and aborts the Termux build while the `validate` job stays green | **Fixed in source.** The lock pins `1.100.1`, the version Termux currently publishes next to `rust` `1.100.1`; the lock reader accepts both the plain upstream version and the Termux revision form, and a preflight checks candidate and availability of every pinned package before `pkg install`. | New functional test `tests/ci/check-package-pin-preflight.sh` proves that current pins are accepted and stale pins fail closed with the available version named. A fresh CI build is still required. |
 
+| BIONIC-029 | The Termux build aborts in the toolchain check with `clang must be 21.1.8`: the Android toolchain banner prefixes the version with the build identity, so a fixed field index reads `+pgo,` instead of the version | **Fixed in source.** The version is extracted from the banner by pattern instead of by field index, the installed `clang` package version is verified against the lock, and the banner version is pinned separately because Termux reports the AOSP base version `21.0.0` for package `21.1.8`. | New test `tests/ci/check-toolchain-version-checks.sh` uses the real banner string from the published Termux clang package as fixture and proves that the legacy extraction yields `+pgo,`. A fresh CI build is still required. |
+
 ## Release-blocking evidence
 
 The manifest keeps all regression-specific gates false until their evidence is

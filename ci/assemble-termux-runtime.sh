@@ -56,6 +56,14 @@ require_termux_available() {
   fi
 }
 
+tool_banner_version() {
+  # Extracts the version from a "<tool> version <x.y.z>" banner. Termux
+  # compilers prefix the banner with the Android build identity, for example
+  # "Android (13989888, +pgo, ...) clang version 21.0.0 (...)", so the version
+  # is not at a fixed field position and must not be read by field index.
+  sed -n 's/.*[[:space:]]version[[:space:]]\([0-9][0-9.]*\).*/\1/p' | head -n1
+}
+
 need realpath
 need sha256sum
 source "$ROOT/ci/build-path-guards.sh"
@@ -111,6 +119,7 @@ ICU_VERSION="$(get_toolchain termux_packages libicu)"
 NPM_BOOTSTRAP_VERSION="$(get_toolchain termux_packages npm)"
 KRB5_VERSION="$(get_toolchain termux_packages krb5)"
 CLANG_VERSION="$(get_toolchain build_tools clang)"
+CLANG_BANNER_VERSION="$(get_toolchain build_tools clang_banner_version)"
 RUST_VERSION="$(get_toolchain build_tools rustc)"
 PYTHON_VERSION="$(get_toolchain build_tools python)"
 CMAKE_VERSION="$(get_toolchain build_tools cmake)"
@@ -157,7 +166,12 @@ RUST_ANDROID_LIBDIR="$(rustc --print target-libdir --target aarch64-linux-androi
 for crate in std core alloc; do
   compgen -G "$RUST_ANDROID_LIBDIR/lib$crate-*.rlib" >/dev/null || fail "Rust Android target library missing: lib$crate"
 done
-[[ "$(clang --version | awk 'NR==1 {print $3}')" == "$CLANG_VERSION" ]] || fail "clang must be $CLANG_VERSION"
+installed_clang="$(dpkg-query -W -f='${Version}' clang)"
+[[ "${installed_clang%%-*}" == "$CLANG_VERSION" ]] || fail "clang package must be $CLANG_VERSION, got $installed_clang"
+clang_banner="$(clang --version | head -n1)"
+clang_banner_version="$(printf '%s\n' "$clang_banner" | tool_banner_version)"
+[[ -n "$clang_banner_version" ]] || fail "cannot read the clang version from the banner: $clang_banner"
+[[ "$clang_banner_version" == "$CLANG_BANNER_VERSION" ]] || fail "clang banner must report $CLANG_BANNER_VERSION, got $clang_banner_version: $clang_banner"
 [[ "$(python3 --version | awk '{print $2}')" == "$PYTHON_VERSION" ]] || fail "Python must be $PYTHON_VERSION"
 [[ "$(cmake --version | awk 'NR==1 {print $3}')" == "$CMAKE_VERSION" ]] || fail "CMake must be $CMAKE_VERSION"
 [[ "$(make --version | awk 'NR==1 {print $3}')" == "$MAKE_VERSION" ]] || fail "GNU Make must be $MAKE_VERSION"
@@ -600,6 +614,7 @@ PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
   printf 'npm_cli_commit=%s\n' "$NPM_CLI_COMMIT"
   printf 'node_gyp_version=%s\n' "$NODE_GYP_VERSION"
   printf 'clang_version=%s\n' "$CLANG_VERSION"
+  printf 'clang_banner_version=%s\n' "$CLANG_BANNER_VERSION"
   printf 'rustc_version=%s\n' "$RUST_VERSION"
   printf 'cargo_version=%s\n' "$(cargo --version | awk '{print $2}')"
   printf 'dpkg_deb_version=%s\n' "$(dpkg-deb --version | awk 'NR==1 {print $(NF-1)}')"

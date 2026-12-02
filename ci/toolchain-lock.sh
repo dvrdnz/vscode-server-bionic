@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # The early Termux bootstrap runs before Python is installed. Pin the complete
 # lock-file bytes so malformed or modified JSON cannot trigger package changes.
-VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='9b76c4e995176e0461f5381dddc0f92c375d189b05b8c9795f8dfe9cdbe64f32'
+VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='2eacd96796c3a1df391019ae0f5981ba0668270d83e6f3105a7b41ccd9528879'
 
 vscode_bionic_verify_toolchain_lock() {
   local lock_file="$1" actual

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Regression test for the Termux toolchain version checks.
+#
+# Termux ships the Android toolchain, whose version banners are prefixed
+# with the Android build identity:
+#
+#   Android (13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c) clang version 21.0.0 (...)
+#
+# The version is therefore not at a fixed field position. The banner string
+# below was extracted from the published Termux clang package
+# (clang 21.1.8-3, aarch64) and is used as the fixture of this test.
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ASSEMBLY="$ROOT/ci/assemble-termux-runtime.sh"
+LOCK="$ROOT/ci/toolchain.lock.json"
+LOCK_SH="$ROOT/ci/toolchain-lock.sh"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+failures=0
+failed() { printf 'ERROR: %s\n' "$*" >&2; failures=$((failures + 1)); }
+
+TERMUX_CLANG_BANNER='Android (13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 5e96669f06077099aa41290cdb4c5e6fa0f59349)'
+
+extract_function() {
+  local name="$1"
+  awk -v name="$name" '
+    $0 == name "() {" { inside = 1 }
+    inside { print }
+    inside && $0 == "}" { exit }
+  ' "$ASSEMBLY"
+}
+
+if [[ -z "$(extract_function tool_banner_version)" ]]; then
+  failed "the assembly script does not define tool_banner_version()"
+fi
+if (( failures > 0 )); then exit 1; fi
+
+extract_function tool_banner_version > "$TMP/tool_banner_version.sh"
+
+banner_version() {
+  bash -c 'source "$1"; printf "%s\n" "$2" | tool_banner_version' _ "$TMP/tool_banner_version.sh" "$1"
+}
+
+check_version() {
+  local description="$1" banner="$2" expected="$3" actual
+  actual="$(banner_version "$banner")"
+  if [[ "$actual" != "$expected" ]]; then
+    failed "$description: expected '$expected', got '$actual'"
+    return 1
+  fi
+  printf 'PASS: %s\n' "$description"
+  return 0
+}
+
+check_version "the Termux Android clang banner yields its version" "$TERMUX_CLANG_BANNER" "21.0.0"
+check_version "a plain Linux banner yields its version" "Ubuntu clang version 17.0.6" "17.0.6"
+check_version "a banner without an OS prefix yields its version" "clang version 21.1.8" "21.1.8"
+check_version "a cmake banner yields its version" "cmake version 4.5.1" "4.5.1"
+
+if [[ -n "$(banner_version "not a version banner")" ]]; then
+  failed "a banner without a version must not produce a version"
+else
+  printf 'PASS: a banner without a version fails closed\n'
+fi
+
+# The historical field extraction must be shown to be wrong for the Termux
+# banner, so that the regression cannot come back unnoticed.
+legacy_field="$(printf '%s\n' "$TERMUX_CLANG_BANNER" | awk 'NR==1 {print $3}')"
+if [[ "$legacy_field" == "21.0.0" ]]; then
+  failed "the legacy field extraction unexpectedly yields the version"
+else
+  printf 'PASS: the legacy field extraction yields '$legacy_field' instead of the version\n'
+fi
+
+# The assembly script must verify the installed package and the banner.
+grep -Fq 'dpkg-query -W -f='"'"'${Version}'"'"' clang' "$ASSEMBLY" || \
+  failed "the assembly script does not verify the installed clang package version"
+grep -Fq "tool_banner_version" "$ASSEMBLY" || \
+  failed "the assembly script does not parse the clang version banner"
+grep -Fq "clang_banner_version" "$ASSEMBLY" || \
+  failed "the assembly script does not compare the clang banner version"
+grep -Fq 'CLANG_BANNER_VERSION="$(get_toolchain build_tools clang_banner_version)"' "$ASSEMBLY" || \
+  failed "the assembly script does not read the pinned clang banner version"
+
+# Both versions are pinned in the toolchain lock, and the lock digest matches.
+pinned_clang="$(python3 -c "import json;print(json.load(open('$LOCK'))['build_tools']['clang'])")"
+pinned_banner="$(python3 -c "import json;print(json.load(open('$LOCK'))['build_tools']['clang_banner_version'])")"
+[[ -n "$pinned_clang" ]] || failed "the toolchain lock does not pin the clang version"
+[[ -n "$pinned_banner" ]] || failed "the toolchain lock does not pin the clang banner version"
+[[ "$pinned_banner" == "21.0.0" ]] || failed "the pinned clang banner version is not the published Termux value 21.0.0"
+actual_digest="$(sha256sum "$LOCK" | awk '{print $1}')"
+expected_digest="$(grep -oE "VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='[0-9a-f]{64}'" "$LOCK_SH" | cut -d"'" -f2)"
+[[ "$actual_digest" == "$expected_digest" ]] || failed "the toolchain lock digest does not match the lock file"
+
+if (( failures > 0 )); then
+  printf 'FAIL: %d toolchain version check(s) failed\n' "$failures" >&2
+  exit 1
+fi
+printf '%s\n' 'PASS: the Termux toolchain version checks read the banner version instead of a fixed field'

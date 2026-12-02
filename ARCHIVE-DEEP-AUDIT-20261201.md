@@ -213,3 +213,58 @@ Evidence for this revision:
 no `.deb` and no device evidence; it restores the build's ability to
 install its pinned toolchain and makes the next drift fail closed with a
 readable message.
+
+## Follow-up Termux toolchain banner — 2026-12-02
+
+With the package pin corrected, the Termux build reached the toolchain
+verification and failed there. The check read the compiler version from a
+fixed field of the banner:
+
+    [[ "$(clang --version | awk 'NR==1 {print $3}')" == "$CLANG_VERSION" ]]
+
+Termux ships the Android toolchain. The banner published in
+`clang 21.1.8-3` (aarch64) is, verbatim, the constant string found in
+`libclang-cpp.so`:
+
+    Android (13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 5e96669f06077099aa41290cdb4c5e6fa0f59349)
+
+Field 3 of that line is `+pgo,`, so the check could never succeed, and the
+build died with `clang must be 21.1.8` roughly eighty seconds into the
+container step, right after the package installation. A second, independent
+defect is visible in the same line: the banner reports the AOSP base version
+`21.0.0`, while the pinned Termux package version is `21.1.8`. Even a
+correct field extraction would have compared `21.0.0` against the pin.
+
+The corrections applied in this revision:
+
+- `ci/assemble-termux-runtime.sh` extracts the version from the banner by
+  pattern (`tool_banner_version`) instead of by field index, and fails
+  closed when the banner contains no version at all.
+- The installed compiler is now verified twice: the dpkg package version of
+  `clang`, with the Termux revision suffix stripped, must equal the pinned
+  package version, and the banner version must equal the separately pinned
+  banner version.
+- `ci/toolchain.lock.json` pins both values, `clang` as `21.1.8` and
+  `clang_banner_version` as `21.0.0`. The lock digest in
+  `ci/toolchain-lock.sh` was updated to
+  `2eacd96796c3a1df391019ae0f5981ba0668270d83e6f3105a7b41ccd9528879`.
+- `tests/ci/check-toolchain-version-checks.sh` is a new test. It uses the
+  real banner string taken from the published Termux clang package as its
+  fixture, proves that the legacy extraction yields `+pgo,`, and proves that
+  the new extraction yields `21.0.0` for the Termux banner and the version
+  for plain Linux banners.
+- `tests/ci/check-pipeline-contract.sh` rejects any reintroduction of a
+  fixed field index for the clang version and requires the package check.
+- The build information now also records `clang_banner_version`.
+
+Evidence for this revision:
+
+- The complete CI validate job passes locally, including the new test:
+  25 checks, no failures.
+- The banner string was extracted from the `clang` package published by
+  Termux for aarch64; its digest in the repository index is unchanged and the
+  downloaded package is byte-identical to the indexed one.
+
+`release_ready` remains `false`. This revision produced no container build,
+no `.deb` and no device evidence. The build now fails later than before
+and each remaining step has to be proven by a further CI run.

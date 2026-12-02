@@ -301,6 +301,15 @@ grep -Fq 'require_termux_available rust-std-aarch64-linux-android' "$ASSEMBLY" |
 grep -Fq 'is not the repository candidate' "$ASSEMBLY" || {
   echo 'ERROR: a stale package pin does not report the available version' >&2; exit 1;
 }
+grep -Fq 'tool_banner_version' "$ASSEMBLY" || {
+  echo 'ERROR: the toolchain version banner is not parsed' >&2; exit 1;
+}
+grep -Fq 'dpkg-query -W -f='"'"'${Version}'"'"' clang' "$ASSEMBLY" || {
+  echo 'ERROR: the installed clang package version is not verified' >&2; exit 1;
+}
+if grep -Fq 'clang --version | awk' "$ASSEMBLY"; then
+  echo 'ERROR: the clang version is still read from a fixed banner field' >&2; exit 1;
+fi
 preflight_line="$(grep -nF 'require_termux_candidate nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 pkg_install_line="$(grep -nF 'pkg install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
