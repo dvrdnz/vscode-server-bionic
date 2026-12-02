@@ -4,6 +4,7 @@ set -Eeuo pipefail
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "$ROOT/ci/source-provenance.sh"
+source "$ROOT/ci/addon-library-policy.sh"
 SOURCE_COMMIT="$(vscode_bionic_resolve_source_commit "$ROOT")" || fail 'cannot establish clean source provenance'
 # A CI build supplies the verified source identity together with the commit
 # timestamp. If the identity arrives but the timestamp does not, a build input
@@ -450,16 +451,28 @@ KERBEROS_ADDON="$PAYLOAD/server/node_modules/kerberos/build/Release/kerberos.nod
 if readelf --version-info "$KERBEROS_ADDON" 2>/dev/null | grep -q 'GLIBC_'; then
   fail 'kerberos addon contains glibc symbol versions'
 fi
-# Every library the addon needs must be resolvable on the device: either a
-# Bionic system library or a shared object provided by the Termux prefix.
+# Every library the addon needs must be resolvable on the device: a Bionic
+# core library, a public Android platform library or a shared object provided
+# by the Termux prefix. The core libraries and liblog.so are platform
+# libraries: the Termux prefix ships none of them, the device provides them in
+# /system/lib64. Node's Android common.gypi adds "-llog" to every addon link
+# line, so liblog.so is a regular dependency of every addon built here.
+ANDROID_SYSTEM_LIB_DIR="$(bionic_android_system_lib_dir "$TERMUX_SYSTEM_PREFIX")" ||
+  fail 'Android platform library directory not found (expected /system/lib64 or $PREFIX/opt/aosp/lib64)'
 kerberos_needed="$(readelf -d "$KERBEROS_ADDON" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')"
 [[ -n "$kerberos_needed" ]] || fail 'kerberos addon declares no dynamic dependencies'
 for library in $kerberos_needed; do
-  case "$library" in
-    libc.so|libm.so|libdl.so) continue ;;
+  origin=''
+  status=0
+  origin="$(bionic_library_origin "$library" "$TERMUX_PREFIX/lib" "$ANDROID_SYSTEM_LIB_DIR")" || status=$?
+  if [[ "$status" -eq 0 ]]; then
+    printf 'KERBEROS_LIBRARY %s %s\n' "$origin" "$library"
+    continue
+  fi
+  case "$status" in
+    2) fail "kerberos addon requires the Android platform library $library, which is missing from $ANDROID_SYSTEM_LIB_DIR" ;;
+    *) fail "kerberos addon requires a library that neither the Termux prefix nor the Android platform provides: $library (searched $TERMUX_PREFIX/lib and $ANDROID_SYSTEM_LIB_DIR)" ;;
   esac
-  [[ -e "$TERMUX_PREFIX/lib/$library" ]] ||
-    fail "kerberos addon requires a library the Termux prefix does not provide: $library"
 done
 printf 'KERBEROS_NEEDED %s\n' "$kerberos_needed"
 KERBEROS_OBJTARGET="$PAYLOAD/server/node_modules/kerberos/build/Release/obj.target/kerberos.node"

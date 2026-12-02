@@ -241,6 +241,27 @@ grep -Fq -- '--kerberos_use_rtld=false' "$ASSEMBLY" || {
 grep -Fq 'KERBEROS_NEEDED' "$ASSEMBLY" || {
   echo 'ERROR: kerberos dynamic dependencies are not verified against the Termux prefix' >&2; exit 1;
 }
+grep -Fq 'source "$ROOT/ci/addon-library-policy.sh"' "$ASSEMBLY" || {
+  echo 'ERROR: the native addon library resolution policy is not bound to the assembly' >&2; exit 1;
+}
+grep -Fq 'bionic_library_origin' "$ASSEMBLY" || {
+  echo 'ERROR: kerberos dynamic dependencies are not classified against the Termux prefix and the Android platform' >&2; exit 1;
+}
+grep -Fq 'ANDROID_SYSTEM_LIB_DIR' "$ASSEMBLY" || {
+  echo 'ERROR: the Android platform library directory is not part of the dependency check' >&2; exit 1;
+}
+if grep -Fq 'requires a library the Termux prefix does not provide' "$ASSEMBLY"; then
+  echo 'ERROR: the prefix-only dependency rule remains and rejects Android platform libraries' >&2; exit 1;
+fi
+grep -Fq 'bash tests/ci/check-addon-library-policy.sh' "$WORKFLOW" || {
+  echo 'ERROR: the addon library resolution regression test is not executed by CI' >&2; exit 1;
+}
+grep -Fq 'bash -n "$script" || exit 1' "$WORKFLOW" || {
+  echo 'ERROR: the shell syntax check parses only the first script instead of every script' >&2; exit 1;
+}
+grep -Fq 'for script in packaging/termux/code-server-bionic packaging/termux/server-node packaging/termux/postinst packaging/termux/prerm packaging/termux/postrm; do' "$WORKFLOW" || {
+  echo 'ERROR: the maintainer script syntax check parses only the first script instead of every script' >&2; exit 1;
+}
 grep -Fq 'REMOVED_UPSTREAM_GLIBC_ARTIFACT' "$ASSEMBLY" || {
   echo 'ERROR: upstream glibc kerberos copy is not removed from the payload' >&2; exit 1;
 }

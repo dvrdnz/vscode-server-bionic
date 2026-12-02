@@ -61,6 +61,15 @@ containing `TMPDIR`, because assembly recursively removes `WORK_DIR` before
 building. Both independent Docker invocations explicitly pass the pinned
 `TERMUX_IMAGE` value into the container.
 
+The container mirrors the device layout of the Android platform libraries: the
+image installs the `aosp-libs` package and symlinks `/system` to its tree, so
+`/system/lib64` holds the same platform libraries that a device provides.
+Every shared object a native addon needs is classified as a Bionic core
+library, a public Android platform library or a shared object of the Termux
+prefix. The Termux prefix ships neither `libc.so`, `libm.so`, `libdl.so` nor
+`liblog.so`; all four are platform libraries that the device resolves from
+`/system/lib64`.
+
 The assembly stages are:
 
 1. Install and version-check the Termux toolchain: Node 24.22.3, bootstrap
@@ -149,7 +158,12 @@ lock update. The Android target `std`, `core` and `alloc`
    of the kerberos addon that the official archive keeps
    under `build/Release/obj.target/`, reject a kerberos build that carries
    glibc symbol versions, and require every dynamic dependency of the kerberos
-   addon to be resolvable from the Termux prefix. Run module
+   addon to be resolvable on the device: a Bionic core library, a public
+   Android platform library or a shared object of the Termux prefix. Node's
+   Android `common.gypi` adds `-llog` to every addon link line, so
+   `liblog.so` is a regular dependency of every addon built here; Termux ships
+   no `liblog` package and the device provides the library in
+   `/system/lib64`. Run module
    load/functional smoke tests and inspect ELF architecture, interpreter and
    dynamic dependencies for glibc requirements.
 9. Select addon hash mode automatically from the manifest. When all seven output

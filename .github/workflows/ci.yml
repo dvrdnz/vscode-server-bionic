@@ -33,9 +33,45 @@ jobs:
       - name: Check watcher ENOSPC fallback
         run: node tests/native/bionic-watcher-fallback.test.cjs
       - name: Check shell syntax
-        run: bash -n ci/assemble-termux-runtime.sh ci/build-path-guards.sh ci/source-provenance.sh ci/toolchain-lock.sh tests/ci/check-build-path-guards.sh tests/ci/check-container-guard.sh tests/ci/check-container-env-forwarding.sh tests/ci/check-bionic-elf.sh ci/check-bionic-elf.sh tests/ci/check-toolchain-bootstrap.sh tests/ci/check-package-pin-preflight.sh tests/ci/check-toolchain-version-checks.sh tests/ci/check-native-artifact-policy.sh tests/ci/check-bionic-extension-signatures.sh tests/ci/check-bionic-extension-exclusions.sh tests/ci/check-model3-contract.sh tests/ci/check-pipeline-contract.sh tests/ci/check-source-provenance.sh packaging/build-deb.sh tools/check-termux-deb-prefix.sh tests/packaging/check-build-deb-fails-closed.sh tests/packaging/check-termux-prefix-layout.sh tests/packaging/check-getconf-contract.sh tests/ci/check-icu-symbol-audit.sh
+        run: |
+          # "bash -n a b c" parses only the first file, so every script is
+          # checked on its own.
+          for script in \
+            ci/assemble-termux-runtime.sh \
+            ci/addon-library-policy.sh \
+            ci/build-path-guards.sh \
+            ci/check-bionic-elf.sh \
+            ci/source-provenance.sh \
+            ci/toolchain-lock.sh \
+            packaging/build-deb.sh \
+            tests/ci/check-addon-library-policy.sh \
+            tests/ci/check-bionic-elf.sh \
+            tests/ci/check-bionic-extension-exclusions.sh \
+            tests/ci/check-bionic-extension-signatures.sh \
+            tests/ci/check-build-path-guards.sh \
+            tests/ci/check-container-env-forwarding.sh \
+            tests/ci/check-container-guard.sh \
+            tests/ci/check-icu-symbol-audit.sh \
+            tests/ci/check-model3-contract.sh \
+            tests/ci/check-native-artifact-policy.sh \
+            tests/ci/check-package-pin-preflight.sh \
+            tests/ci/check-pipeline-contract.sh \
+            tests/ci/check-source-provenance.sh \
+            tests/ci/check-toolchain-bootstrap.sh \
+            tests/ci/check-toolchain-version-checks.sh \
+            tests/packaging/check-build-deb-fails-closed.sh \
+            tests/packaging/check-getconf-contract.sh \
+            tests/packaging/check-termux-prefix-layout.sh \
+            tools/check-termux-deb-prefix.sh; do
+            bash -n "$script" || exit 1
+          done
       - name: Check Termux maintainer script syntax
-        run: sh -n packaging/termux/code-server-bionic packaging/termux/server-node packaging/termux/postinst packaging/termux/prerm packaging/termux/postrm
+        run: |
+          # "sh -n a b c" parses only the first file, so every script is
+          # checked on its own.
+          for script in packaging/termux/code-server-bionic packaging/termux/server-node packaging/termux/postinst packaging/termux/prerm packaging/termux/postrm; do
+            sh -n "$script" || exit 1
+          done
       - name: Check package fail-closed behavior
         run: bash tests/packaging/check-build-deb-fails-closed.sh
       - name: Check destructive build path guards
@@ -50,6 +86,8 @@ jobs:
         run: bash tests/ci/check-package-pin-preflight.sh
       - name: Check Termux toolchain version checks
         run: bash tests/ci/check-toolchain-version-checks.sh
+      - name: Check native addon library resolution policy
+        run: bash tests/ci/check-addon-library-policy.sh
       - name: Check Bionic ELF ABI audit
         run: bash tests/ci/check-bionic-elf.sh
       - name: Check ICU legacy symbol diagnostics
