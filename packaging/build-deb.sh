@@ -172,7 +172,10 @@ find "$PKGROOT" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 bash "$ROOT/ci/check-bionic-elf.sh" "$PKGROOT"
 
 PACKAGE="$OUT/vscode-server-bionic_${VERSION}_aarch64.deb"
-dpkg-deb --root-owner-group --uniform-compression --compression=xz --threads-max=1 --build "$PKGROOT" "$PACKAGE"
+# dpkg-deb selects the compression type with -Z<type>. It has no
+# --compression long option, so a long form aborts the build with
+# "unknown option --compression=xz".
+dpkg-deb --root-owner-group --uniform-compression -Zxz --threads-max=1 --build "$PKGROOT" "$PACKAGE"
 dpkg-deb --info "$PACKAGE"
 dpkg-deb --contents "$PACKAGE" >/dev/null
 bash "$ROOT/tools/check-termux-deb-prefix.sh" "$PACKAGE"

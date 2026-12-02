@@ -190,7 +190,13 @@ lock update. The Android target `std`, `core` and `alloc`
    mismatched hash. A mixed pinned/pending manifest is rejected.
 10. Recheck runtime, addon, patch and server identity data, build the `.deb`,
    install it in the Termux container, verify the bundled Node/platform shim,
-   and remove it. A sentinel confirms that `$HOME/.vscode-server` is unchanged.
+   and remove it. The package is built with
+   `dpkg-deb --root-owner-group --uniform-compression -Zxz --threads-max=1`.
+   `dpkg-deb` selects the compression type with `-Z<type>`; it has no
+   `--compression` long option in the published Termux dpkg 1.22.6-5 or in
+   Debian dpkg 1.21.22, so a long form aborts the build. The regression test
+   `tests/packaging/check-dpkg-deb-options.sh` compares every option that the
+   packaging stage uses with the help output of the installed `dpkg-deb`. A sentinel confirms that `$HOME/.vscode-server` is unchanged.
 11. Repeat the complete build in a second clean container. Require the two
     `.deb` files, build provenance and addon-output hash reports to be
     byte-for-byte identical, then upload the package, checksums, provenance and

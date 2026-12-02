@@ -277,6 +277,15 @@ grep -Fq 'tests/test_addon_source_patch.py' "$WORKFLOW" || {
 [[ -f "$ROOT/tests/fixtures/kerberos-2.1.1-binding.gyp" ]] || {
   echo 'ERROR: the pinned upstream kerberos binding.gyp fixture is missing' >&2; exit 1;
 }
+grep -Fq 'bash tests/packaging/check-dpkg-deb-options.sh' "$WORKFLOW" || {
+  echo 'ERROR: the dpkg-deb option regression test is not executed by CI' >&2; exit 1;
+}
+if grep -v '^[[:space:]]*#' "$ROOT/packaging/build-deb.sh" | grep -Fq -- '--compression=xz'; then
+  echo 'ERROR: dpkg-deb has no --compression long option; the compression type is selected with -Z' >&2; exit 1;
+fi
+grep -Fq -- '-Zxz' "$ROOT/packaging/build-deb.sh" || {
+  echo 'ERROR: the package is not built with xz compression' >&2; exit 1;
+}
 grep -Fq 'bash -n "$script" || exit 1' "$WORKFLOW" || {
   echo 'ERROR: the shell syntax check parses only the first script instead of every script' >&2; exit 1;
 }
