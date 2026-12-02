@@ -17,6 +17,7 @@ EXPECTED_DIGEST='sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e9882587
 EXPECTED_STD='1.100.1'
 EXPECTED_RUSTC='1.100.1'
 EXPECTED_GETCONF='0.6-1'
+EXPECTED_NODE='24.22.3'
 
 # The early lock reader must work with no Python executable available.
 mkdir -p "$TMP/no-python"
@@ -32,6 +33,20 @@ fi
 [[ "$(vscode_bionic_lock_get_string "$LOCK" termux_packages getconf)" == "$EXPECTED_GETCONF" ]]
 PATH="$ORIGINAL_PATH"
 
+# Termux package names contain hyphens. The early reader runs before Python
+# exists and has to read them, otherwise the package pin preflight aborts with
+# "invalid toolchain lock section/key".
+[[ "$(vscode_bionic_lock_get_string "$LOCK" termux_packages nodejs-lts)" == "$EXPECTED_NODE" ]] || {
+  printf 'ERROR: the early lock reader rejects a hyphenated Termux package name\n' >&2
+  exit 1
+}
+for invalid_key in 'nodejs lts' 'nodejs.lts' 'nodejs/lts' 'nodejs*' ''; do
+  if vscode_bionic_lock_get_string "$LOCK" termux_packages "$invalid_key" >/dev/null 2>&1; then
+    printf 'ERROR: the early lock reader accepted an invalid key: %s\n' "$invalid_key" >&2
+    exit 1
+  fi
+done
+
 cat > "$TMP/valid.json" <<'JSON'
 {
   "other": {
@@ -46,7 +61,8 @@ cat > "$TMP/valid.json" <<'JSON'
     "rust_std_aarch64_linux_android": "1.100.1"
   },
   "termux_packages": {
-    "getconf": "0.6-1"
+    "getconf": "0.6-1",
+    "nodejs-lts": "24.22.3"
   }
 }
 JSON
@@ -55,6 +71,7 @@ JSON
 [[ "$(vscode_bionic_get_rust_std_version "$TMP/valid.json")" == "$EXPECTED_STD" ]]
 [[ "$(vscode_bionic_lock_get_string "$TMP/valid.json" build_tools rustc)" == "$EXPECTED_RUSTC" ]]
 [[ "$(vscode_bionic_lock_get_string "$TMP/valid.json" termux_packages getconf)" == "$EXPECTED_GETCONF" ]]
+[[ "$(vscode_bionic_lock_get_string "$TMP/valid.json" termux_packages nodejs-lts)" == "$EXPECTED_NODE" ]]
 
 rejects() {
   local file="$1" section="$2" key="$3"

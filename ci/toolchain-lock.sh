@@ -37,7 +37,14 @@ vscode_bionic_lock_get_string() {
     printf 'ERROR: toolchain lock is not readable: %s\n' "$lock_file" >&2
     return 1
   }
-  [[ "$section" =~ ^[a-zA-Z0-9_]+$ && "$key" =~ ^[a-zA-Z0-9_]+$ ]] || {
+  [[ "$section" =~ ^[a-zA-Z0-9_]+$ ]] || {
+    printf '%s\n' 'ERROR: invalid toolchain lock section/key' >&2
+    return 1
+  }
+  # Termux package names contain hyphens, for example "nodejs-lts" and
+  # "rust-std-aarch64-linux-android", so the key may contain them as well.
+  # Everything else stays rejected, so a key can never act as a pattern.
+  [[ "$key" =~ ^[a-zA-Z0-9_-]+$ ]] || {
     printf '%s\n' 'ERROR: invalid toolchain lock section/key' >&2
     return 1
   }

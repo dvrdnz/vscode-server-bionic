@@ -319,6 +319,12 @@ grep -Fq 'require_termux_available rust-std-aarch64-linux-android' "$ASSEMBLY" |
 grep -Fq 'is not the repository candidate' "$ASSEMBLY" || {
   echo 'ERROR: a stale package pin does not report the available version' >&2; exit 1;
 }
+grep -Fq 'vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages nodejs-lts' "$ASSEMBLY" || {
+  echo 'ERROR: the pinned Node package version is not read with the shell-only lock reader' >&2; exit 1;
+}
+grep -Fq '[[ "$key" =~ ^[a-zA-Z0-9_-]+$ ]]' "$ROOT/ci/toolchain-lock.sh" || {
+  echo 'ERROR: the early lock reader rejects hyphenated Termux package names' >&2; exit 1;
+}
 grep -Fq 'tool_banner_version' "$ASSEMBLY" || {
   echo 'ERROR: the toolchain version banner is not parsed' >&2; exit 1;
 }
