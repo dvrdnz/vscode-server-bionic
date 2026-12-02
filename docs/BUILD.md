@@ -71,7 +71,10 @@ The assembly stages are:
    every pinned Termux package against the repository: the pinned version must
    still be the candidate, or at least still published, otherwise the build
    stops with the available version named instead of failing inside the
-   package manager. The Android target `std`, `core` and `alloc`
+   package manager. The availability check reads `apt-cache madison`, whose
+   output pads the package name and the version to a fixed width and
+   right-aligns both fields; the version is therefore read by splitting on the
+   pipe and trimming the field, never by a fixed field index. The Android target `std`, `core` and `alloc`
    `.rlib` files are checked before compilation. The compiler versions are
    read from the toolchain lock: the installed `clang` package version and
    the version in its banner are checked separately, because Termux reports

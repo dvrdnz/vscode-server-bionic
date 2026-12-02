@@ -51,15 +51,24 @@ require_termux_candidate() {
   fi
 }
 
+termux_available_versions() {
+  # apt-cache madison prints "<package> | <version> | <origin>", but it pads the
+  # package name and the version to a fixed width and right-aligns both fields.
+  # A short package name therefore produces leading whitespace and shifts every
+  # field, so the version is not at a fixed position. Split on the pipe and
+  # trim the field instead of counting fields.
+  apt-cache madison "$1" 2>/dev/null | awk -F'|' '{ version=$2; gsub(/[[:space:]]/, "", version); if (version != "") print version }'
+}
+
 require_termux_available() {
-  local package="$1" version="$2" available candidate
+  local package="$1" version="$2" available candidate published
   candidate="$(termux_candidate_version "$package")"
-  # apt-cache madison prints "<package> | <version> | <origin>"; the version is
-  # the second field. A package that is no longer published at all must fail
-  # closed instead of being installed at an arbitrary version.
-  available="$(apt-cache madison "$package" 2>/dev/null | awk -F'[|[:space:]]+' '{print $2}' | grep -Fx "$version" || true)"
+  # A package version that is no longer published must fail closed instead of
+  # being installed at an arbitrary version.
+  available="$(termux_available_versions "$package" | grep -Fx "$version" || true)"
   if [[ -z "$available" ]]; then
-    fail "pinned Termux package $package=$version is not installable from the pinned repository (candidate: ${candidate:-none}); update the pin in ci/toolchain.lock.json"
+    published="$(termux_available_versions "$package" | tr '\n' ' ')"
+    fail "pinned Termux package $package=$version is not installable from the pinned repository (candidate: ${candidate:-none}; published: ${published:-none}); update the pin in ci/toolchain.lock.json"
   fi
 }
 

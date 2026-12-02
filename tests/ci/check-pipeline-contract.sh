@@ -319,6 +319,12 @@ grep -Fq 'require_termux_available rust-std-aarch64-linux-android' "$ASSEMBLY" |
 grep -Fq 'is not the repository candidate' "$ASSEMBLY" || {
   echo 'ERROR: a stale package pin does not report the available version' >&2; exit 1;
 }
+grep -Fq "awk -F'|' '{ version=\$2; gsub" "$ASSEMBLY" || {
+  echo 'ERROR: the availability check does not read the version from the padded madison field' >&2; exit 1;
+}
+if grep -Fq "awk -F'[|[:space:]]+'" "$ASSEMBLY"; then
+  echo 'ERROR: the availability check still reads the version from a fixed field index' >&2; exit 1
+fi
 grep -Fq 'vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages nodejs-lts' "$ASSEMBLY" || {
   echo 'ERROR: the pinned Node package version is not read with the shell-only lock reader' >&2; exit 1;
 }

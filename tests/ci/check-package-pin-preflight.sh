@@ -25,7 +25,7 @@ extract_function() {
   ' "$ASSEMBLY"
 }
 
-for name in termux_candidate_version require_termux_candidate require_termux_available; do
+for name in termux_candidate_version require_termux_candidate termux_available_versions require_termux_available; do
   if [[ -z "$(extract_function "$name")" ]]; then
     failed "the assembly script does not define $name()"
   fi
@@ -35,6 +35,7 @@ done
 {
   extract_function termux_candidate_version
   extract_function require_termux_candidate
+  extract_function termux_available_versions
   extract_function require_termux_available
 } > "$TMP/preflight.sh"
 
@@ -70,7 +71,10 @@ case "$command" in
     [[ -n "$versions" ]] || exit 0
     IFS=',' read -r -a list <<< "$versions"
     for version in "${list[@]}"; do
-      printf '%s | %s | https://packages-cf.termux.dev/apt/termux-main\n' "$package" "$version"
+      # Real apt pads the package name and the version to a fixed width and
+      # right-aligns both fields, so a short package name produces leading
+      # whitespace and shifts every field.
+      printf '%10s | %10s | https://packages-cf.termux.dev/apt/termux-main\n' "$package" "$version"
     done
     ;;
   *)
@@ -86,7 +90,7 @@ libicu|79.1
 npm|12.2.3
 krb5|1.22.3
 rust-std-aarch64-linux-android|1.100.1,1.100.0-1
-getconf|0.6-1
+getconf|0.6-1,0.5-1
 TABLE
 
 make_runner() {
@@ -138,8 +142,31 @@ expect_status 'an unpublished version is rejected' 42 \
 expect_output 'not installable from the pinned repository'
 expect_output 'candidate: 1.100.1'
 
+# The madison output is padded to a fixed width. A package name shorter than
+# that width is right-aligned and therefore produces leading whitespace, which
+# shifts every field. Reading a fixed field index therefore returns the package
+# name instead of the version, and the availability check fails for exactly the
+# short package names.
+padded_line="$(printf '%10s | %10s | %s\n' getconf 0.6-1 'https://packages-cf.termux.dev/apt/termux-main')"
+legacy_field="$(printf '%s\n' "$padded_line" | awk -F'[|[:space:]]+' '{print $2}')"
+if [[ "$legacy_field" == "0.6-1" ]]; then
+  failed 'the legacy field extraction unexpectedly yields the version for a short package name'
+else
+  printf 'PASS: the legacy field extraction yields '$legacy_field' instead of the version\n'
+fi
+fixed_field="$(printf '%s\n' "$padded_line" | awk -F'|' '{ version=$2; gsub(/[[:space:]]/, "", version); if (version != "") print version }')"
+if [[ "$fixed_field" != "0.6-1" ]]; then
+  failed 'the pipe-based extraction does not yield the version for a short package name'
+else
+  printf 'PASS: the pipe-based extraction yields the version for a short package name\n'
+fi
+
 expect_status 'the pinned getconf version is available' 0 \
   'require_termux_available getconf 0.6-1'
+expect_status 'an older published version of a short package name is available' 0 \
+  'require_termux_available getconf 0.5-1'
+expect_status 'an unpublished version of a short package name is rejected' 42 \
+  'require_termux_available getconf 0.9-9'
 expect_status 'an unknown package has no candidate' 42 \
   'require_termux_candidate no-such-package 1.0'
 expect_output 'available: none'
