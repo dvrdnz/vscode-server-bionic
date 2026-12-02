@@ -84,6 +84,31 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/vscode-bionic-out/build-1" "${RUNNER_TEMP}/vscode-bionic-out/build-2" "${RUNNER_TEMP}/vscode-bionic-out/release"
           chmod 0777 "${RUNNER_TEMP}/vscode-bionic-out/build-1" "${RUNNER_TEMP}/vscode-bionic-out/build-2"
+      - name: Pull the pinned Termux container image
+        env:
+          TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
+        run: |
+          set -Eeuo pipefail
+          expected_digest="${TERMUX_IMAGE##*@}"
+          for attempt in 1 2 3 4 5; do
+            if docker pull --platform linux/arm64 "$TERMUX_IMAGE"; then
+              break
+            fi
+            echo "attempt $attempt: pulling the pinned Termux image failed" >&2
+            if [[ "$attempt" == 5 ]]; then
+              echo 'ERROR: unable to pull the pinned Termux container image' >&2
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
+          actual_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$TERMUX_IMAGE" 2>/dev/null | cut -d@ -f2 || true)"
+          if [[ "$actual_digest" != "$expected_digest" ]]; then
+            echo "ERROR: the pulled Termux image digest does not match the pinned digest" >&2
+            echo "  pinned: $expected_digest" >&2
+            echo "  actual: ${actual_digest:-none}" >&2
+            exit 1
+          fi
+          echo "Pinned Termux image verified: $actual_digest"
       - name: Build once in a clean pinned Termux container
         env:
           TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a

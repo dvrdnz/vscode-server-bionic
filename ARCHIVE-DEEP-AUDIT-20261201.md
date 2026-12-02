@@ -268,3 +268,54 @@ Evidence for this revision:
 `release_ready` remains `false`. This revision produced no container build,
 no `.deb` and no device evidence. The build now fails later than before
 and each remaining step has to be proven by a further CI run.
+
+## Follow-up container image pull — 2026-12-02
+
+With the toolchain banner corrected, the next run failed after ten seconds
+instead of the previous eighty-nine. The failing step is still "Build once in
+a clean pinned Termux container", but it now dies before the package
+installation, which places the failure in the `docker run` itself.
+
+Every repository-side cause was eliminated for that run:
+
+- The toolchain lock digest on `main` matches the lock file byte for byte
+  (`2eacd967…`), so the lock verification is not the cause.
+- The pinned container image `termux/termux-docker:aarch64@sha256:45aedb5a…`
+  is still published: the registry answers its manifest with HTTP 200, its
+  configuration declares `architecture: arm64` and `os: linux`, and its
+  config blob and both layer blobs are still retrievable with HTTP 200. The
+  image was created on 2026-11-15 and is therefore unchanged.
+- The `validate` job passed all 28 steps, including the new toolchain
+  version test and the package pin preflight.
+
+What remains is the anonymous registry pull on the shared runner, which is
+the classic cause of a `docker run` that dies within seconds while the same
+digest is pullable from any other address. The upstream tag `aarch64` has
+meanwhile moved to a newer image (`sha256:eb5108b5…`, created 2026-11-29);
+the pinned digest remains valid and is deliberately not moved, because the
+build must stay on a fixed, verifiable image.
+
+The corrections applied in this revision:
+
+- The pinned image is pulled in its own step, with five attempts and an
+  increasing backoff, so that a throttled pull does not abort the build.
+- The digest of the pulled image is verified against the pinned digest
+  before the first build starts. A tag-resolved image, a mirror that serves
+  different bytes or a substituted image fails closed.
+- The source tree contained a file named `to be committed:` with the help
+  screen of `vi` in it, created when the commit message was edited in the
+  terminal and the editor buffer was written to that name. It is removed,
+  and the pipeline contract test now rejects any tracked path that contains
+  whitespace or a colon, because such names break shell quoting.
+
+Evidence for this revision:
+
+- The complete CI validate job passes locally, including the new path rule,
+  which reproduces against `main` and rejects the stray file.
+- The registry state of the pinned image was verified from outside the
+  runner: manifest, configuration and all three blobs are retrievable.
+
+`release_ready` remains `false`. No container build, no `.deb` and no
+device evidence were produced by this revision. The build has now failed at
+three successive, independently identified places; each fix moved the failure
+further into the build, and the next run has to prove the remaining stages.

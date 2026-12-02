@@ -310,6 +310,18 @@ grep -Fq 'dpkg-query -W -f='"'"'${Version}'"'"' clang' "$ASSEMBLY" || {
 if grep -Fq 'clang --version | awk' "$ASSEMBLY"; then
   echo 'ERROR: the clang version is still read from a fixed banner field' >&2; exit 1;
 fi
+
+# No tracked path may contain whitespace or a colon. Such names break shell
+# quoting and are easy to create accidentally, for example by writing an
+# editor buffer to a file named after a Git status heading.
+while IFS= read -r tracked_path; do
+  case "$tracked_path" in
+    *[[:space:]]*|*:*)
+      echo "ERROR: the repository contains a path with whitespace or a colon: $tracked_path" >&2
+      exit 1
+      ;;
+  esac
+done < <(git ls-files)
 preflight_line="$(grep -nF 'require_termux_candidate nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 pkg_install_line="$(grep -nF 'pkg install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"

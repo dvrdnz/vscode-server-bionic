@@ -42,6 +42,8 @@ AArch64 target.
 
 | BIONIC-029 | The Termux build aborts in the toolchain check with `clang must be 21.1.8`: the Android toolchain banner prefixes the version with the build identity, so a fixed field index reads `+pgo,` instead of the version | **Fixed in source.** The version is extracted from the banner by pattern instead of by field index, the installed `clang` package version is verified against the lock, and the banner version is pinned separately because Termux reports the AOSP base version `21.0.0` for package `21.1.8`. | New test `tests/ci/check-toolchain-version-checks.sh` uses the real banner string from the published Termux clang package as fixture and proves that the legacy extraction yields `+pgo,`. A fresh CI build is still required. |
 
+| BIONIC-030 | The build step fails within seconds in `docker run` while the pinned Termux container image is still published, unchanged and pullable: the anonymous registry pull on the shared runner is throttled | **Hardened in source.** The image is pulled in its own step with five attempts and increasing backoff, and the digest of the pulled image is verified against the pinned digest before the first build starts. The accidental `to be committed:` file in the source tree is removed, and a tracked path may no longer contain whitespace or a colon. | The digest verification fails closed and the path rule is enforced by the pipeline contract test, which reproduces against `main` and rejects the stray file. The throttling is not reproducible outside the runner, so the build evidence for this revision still requires a fresh CI run. |
+
 ## Release-blocking evidence
 
 The manifest keeps all regression-specific gates false until their evidence is
