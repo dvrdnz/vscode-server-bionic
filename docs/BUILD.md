@@ -122,8 +122,13 @@ lock update. The Android target `std`, `core` and `alloc`
    immediately before the downloader call and later rejection branch. This
    overrides the client-side setting for this server profile. The transform
    fails closed unless exactly one compiled downloader call and its reused
-   verification flag are found. Its synthetic regression fixture passes, but
-   the exact downloaded 1.148.0 bundle must still validate this integration.
+   verification flag are found. The upstream 1.148.0 bundle is minified and
+   declares the awaited result with a destructuring pattern and without a
+   space after the keyword, so the transform accepts that declaration shape
+   and still refuses a declaration that binds the verification flag itself.
+   The regression fixture is the verbatim upstream method of the pinned
+   archive, and the transform was validated against the complete downloaded
+   1.148.0 bundle.
 5. Exclude the GitHub Copilot extension and apply the exact native ELF policy.
    The policy removes the `vsce-sign` ELF. The package builder then applies the
    signature call-site transform and removes the now-unused

@@ -108,6 +108,76 @@ const { M } = require(process.argv[2]);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 JS
 
+# The compiled server bundle of the pinned VS Code 1.148.0 release declares
+# the awaited downloader result with a destructuring pattern and without a
+# space after the keyword. The regression test uses that upstream method
+# verbatim instead of a synthetic approximation.
+REAL="$TMP/real-upstream-server"
+mkdir -p "$REAL/out" "$REAL/node_modules/@vscode/vsce-sign/bin"
+{
+  printf 'const uH="extensions.verifySignature";const Ko=v=>v===undefined;const mH=()=>false;\n'
+  printf 'class ExtensionManagementService{\n'
+  cat "$ROOT/tests/fixtures/server-main-1.148.0-downloadExtension.method.js"
+  printf '}\nmodule.exports={ExtensionManagementService};\n'
+} > "$REAL/out/server-main.js"
+printf '{"name":"@vscode/vsce-sign","version":"2.26.0"}\n' > "$REAL/node_modules/@vscode/vsce-sign/package.json"
+printf 'binary' > "$REAL/node_modules/@vscode/vsce-sign/bin/vsce-sign"
+rm -f "$REAL/node_modules/@vscode/vsce-sign/bin/vsce-sign"
+# The upstream fixture is only matched by the current declaration pattern. The
+# previous pattern required whitespace after the keyword and rejected the
+# minified upstream declaration.
+python3 - "$ROOT/tests/fixtures/server-main-1.148.0-downloadExtension.method.js" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+# The declaration pattern is applied to the text between the method body and
+# the downloader call.
+prefix = text.split("this.extensionsDownloader.download(", 1)[0]
+old = re.compile(r"\b(?:const|let|var)\s+[^;]*?=\s*await\s*$")
+current = re.compile(
+    r"\b(?:const|let|var)\s*(\{[^;{}]*\}|\[[^;\[\]]*\]|[A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*await\s*$"
+)
+if old.search(prefix):
+    raise SystemExit("FAIL: the previous declaration pattern still matches the upstream fixture")
+if not current.search(prefix):
+    raise SystemExit("FAIL: the current declaration pattern does not match the upstream fixture")
+print("PASS: the upstream fixture only matches the current declaration pattern")
+PY
+python3 "$ROOT/ci/bionic-extension-signatures.py" "$REAL" --apply
+node --check "$REAL/out/server-main.js"
+node - "$REAL/out/server-main.js" <<'JS'
+const { ExtensionManagementService } = require(process.argv[2]);
+(async () => {
+  let received;
+  const service = new ExtensionManagementService();
+  service.configurationService = { getValue: () => undefined };
+  service.extensionGalleryManifestService = { getExtensionGalleryManifest: async () => ({}) };
+  service.extensionsDownloader = {
+    async download(...args) {
+      received = args;
+      if (args[2] !== false) throw new Error('upstream verification flag was not forced off');
+      return { location: 'fixture.vsix', verificationStatus: undefined };
+    }
+  };
+  const result = await service.downloadExtension('extension', 'install', true, 'linux-arm64');
+  if (received[2] !== false || result.verificationStatus !== undefined) {
+    throw new Error('the upstream bundle still required a signature result');
+  }
+  process.stdout.write('PASS: the upstream 1.148.0 downloadExtension() method is patched safely\n');
+})().catch(error => { console.error(error); process.exitCode = 1; });
+JS
+
+# A declaration that is not a declaration must never be patched.
+NO_DECLARATION="$TMP/no-declaration-server"
+mkdir -p "$NO_DECLARATION/out" "$NO_DECLARATION/node_modules/@vscode/vsce-sign/bin"
+printf '%s\n' 'class N{async downloadExtension(e,t,n,o){await this.extensionsDownloader.download(e,t,n,o);if(n&&"verificationStatus"!=="Success")throw new Error("not verified");}}' > "$NO_DECLARATION/out/server-main.js"
+printf '{"name":"@vscode/vsce-sign","version":"2.26.0"}\n' > "$NO_DECLARATION/node_modules/@vscode/vsce-sign/package.json"
+rm -f "$NO_DECLARATION/node_modules/@vscode/vsce-sign/bin/vsce-sign"
+if python3 "$ROOT/ci/bionic-extension-signatures.py" "$NO_DECLARATION" --apply >"$TMP/out" 2>&1; then
+  echo 'FAIL: a bundle without an awaited declaration was patched' >&2; exit 1
+fi
+grep -q 'cannot locate the declaration that awaits' "$TMP/out"
+echo 'PASS: a bundle without an awaited declaration is rejected'
+
 REASSIGNED="$TMP/reassigned-server"
 mkdir -p "$REASSIGNED/out" "$REASSIGNED/node_modules/@vscode/vsce-sign/bin"
 printf '%s\n' 'class R{async downloadExtension(e,t,n,o){const r=await this.extensionsDownloader.download(e,t,n,o);n=true;if(r.verificationStatus!=="Success"&&n)throw new Error("not verified");return r;}}' > "$REASSIGNED/out/server-main.js"

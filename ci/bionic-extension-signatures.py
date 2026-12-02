@@ -30,6 +30,17 @@ PACKAGE = Path("node_modules/@vscode/vsce-sign")
 BINARY = PACKAGE / "bin/vsce-sign"
 MARKER = "BIONIC: extension signature verification is disabled"
 
+# The compiled bundle declares the awaited downloader result with a
+# destructuring pattern and without a space after the keyword, for example
+#
+#   let{location:s,verificationStatus:a}=await this.extensionsDownloader.download(...)
+#
+# The upstream 1.148.0 bundle is minified, so the declaration shape cannot be
+# assumed to be "const result = await ...".
+AWAITED_DECLARATION = re.compile(
+    r"\b(?:const|let|var)\s*(\{[^;{}]*\}|\[[^;\[\]]*\]|[A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*await\s*$"
+)
+
 
 def fail(message: str) -> None:
     raise SystemExit(f"ERROR: Bionic extension-signature policy: {message}")
@@ -160,6 +171,23 @@ def verify_mutable_flag(text: str, method_open_brace: int, call_open: int, varia
     fail(f"cannot prove downloader verification flag {variable!r} is a mutable method parameter")
 
 
+def declaration_binds(pattern: str, variable: str) -> bool:
+    """Reports whether the declared pattern binds the given variable.
+
+    The forced assignment is inserted immediately before the declaration, so a
+    declaration that binds the verification flag itself would be in its
+    temporal dead zone and the assignment would abort the method at runtime.
+    """
+    text = pattern.strip()
+    if text.startswith("{") and text.endswith("}"):
+        return re.search(rf"\b{re.escape(variable)}\b", text) is not None
+    if text.startswith("[") and text.endswith("]"):
+        return re.search(rf"\b{re.escape(variable)}\b", text) is not None
+    if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", text):
+        return text == variable
+    return True
+
+
 def find_download_method(text: str) -> tuple[int, int, int, int, str, list[tuple[int, int]]]:
     if MARKER in text:
         fail("server-main bundle is already patched; refusing a second application")
@@ -193,9 +221,14 @@ def find_download_method(text: str) -> tuple[int, int, int, int, str, list[tuple
         if re.search(rf"\b{re.escape(variable)}\s*=(?!=)", suffix):
             fail("downloader verification flag is reassigned after the call; cannot guarantee the rejection branch stays disabled")
         prefix = text[method_open_brace + 1:call_open]
-        statement = re.search(r"\b(?:const|let|var)\s+[^;]*?=\s*await\s*$", prefix)
+        statement = AWAITED_DECLARATION.search(prefix)
         if statement is None:
             fail("cannot locate the declaration that awaits ExtensionsDownloader.download()")
+        if declaration_binds(statement.group(1), variable):
+            fail(
+                f"the awaited declaration binds the downloader verification flag {variable!r}; "
+                "it cannot be forced off before its own declaration"
+            )
         statement_start = method_open_brace + 1 + statement.start()
         verify_mutable_flag(text, method_open_brace, call_open, variable, parameters)
         candidates.append((method_open_brace, statement_start, call_open, call_close, variable, parameters))
@@ -280,8 +313,8 @@ def verify_bundle(path: Path) -> None:
         verify_mutable_flag(text, method_open_brace, call_open, variable, parameters)
         marker_assignment = f"{variable}=false;/* {MARKER} */"
         prefix = text[method_open_brace + 1:call_open]
-        statement = re.search(r"\b(?:const|let|var)\s+[^;]*?=\s*await\s*$", prefix)
-        if statement is not None:
+        statement = AWAITED_DECLARATION.search(prefix)
+        if statement is not None and not declaration_binds(statement.group(1), variable):
             statement_start = statement.start()
             before_statement = prefix[:statement_start]
             suffix = text[call_close + 1:method_close_brace]
