@@ -497,10 +497,8 @@ done
 # The addon must actually link the GSS library. Without it the build file
 # selected no platform sources at all, the addon compiled without its Kerberos
 # implementation and failed later at load time with an undefined C++ symbol.
-case " $kerberos_needed " in
-  *" libgssapi_krb5.so.2 "*) ;;
-  *) fail "kerberos addon does not link the Termux GSS library libgssapi_krb5.so.2" ;;
-esac
+bionic_library_is_needed libgssapi_krb5.so.2 "$kerberos_needed" ||
+  fail "kerberos addon does not link the Termux GSS library libgssapi_krb5.so.2"
 
 log 'Build Rust vsda N-API adapter'
 VSDA_ROOT="$ROOT/native/vsda-rs"

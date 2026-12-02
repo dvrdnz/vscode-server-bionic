@@ -70,6 +70,50 @@ check_origin() {
   printf 'PASS: %s\n' "$description"
 }
 
+# The dynamic dependency list is read from "readelf -d" and contains one
+# entry per line. A lookup that expects space separated entries does not find
+# the library and rejects a correctly linked addon.
+needed_of() {
+  local library="$1" needed="$2"
+  bash -c 'source "$1"; shift; bionic_library_is_needed "$@"' _ "$POLICY" "$library" "$needed"
+}
+
+# The dependency list of the addon that the CI build of 2026-12-02 produced.
+REAL_KERBEROS_NEEDED='libkrb5.so.3
+libgssapi_krb5.so.2
+liblog.so
+libc++_shared.so
+libdl.so
+libm.so
+libc.so'
+
+check_needed() {
+  local description="$1" expected_status="$2" library="$3" needed="$4" status=0
+  needed_of "$library" "$needed" || status=$?
+  if [[ "$status" != "$expected_status" ]]; then
+    failed "$description: expected exit status $expected_status, got $status"
+    return 1
+  fi
+  printf 'PASS: %s\n' "$description"
+}
+
+check_needed 'a library of a newline separated dependency list is found' 0 'libgssapi_krb5.so.2' "$REAL_KERBEROS_NEEDED"
+check_needed 'a library of a space separated dependency list is found' 0 'libgssapi_krb5.so.2' 'libkrb5.so.3 libgssapi_krb5.so.2 liblog.so'
+check_needed 'a library that the dependency list does not contain is not found' 1 'libgssapi_krb5.so.3' "$REAL_KERBEROS_NEEDED"
+check_needed 'the platform library of the real dependency list is found' 0 'liblog.so' "$REAL_KERBEROS_NEEDED"
+
+# Mutation probe: the previous lookup only understood space separated
+# entries and therefore rejected the correctly linked addon. The regression
+# test must detect that difference.
+space_only_status=0
+bash -c 'case " $2 " in *" $1 "*) exit 0;; *) exit 1;; esac' \
+  _ 'libgssapi_krb5.so.2' "$REAL_KERBEROS_NEEDED" || space_only_status=$?
+if [[ "$space_only_status" -eq 0 ]]; then
+  failed 'a space separated lookup finds the library in the real newline separated dependency list; the regression is not detected'
+else
+  printf 'PASS: a space separated lookup misses the real newline separated dependency list (mutation detected)\n'
+fi
+
 check_origin 'the Bionic core library libc.so resolves as a core library' 0 'bionic-core' 'libc.so'
 check_origin 'the Bionic core library libm.so resolves as a core library' 0 'bionic-core' 'libm.so'
 check_origin 'the Bionic core library libdl.so resolves as a core library' 0 'bionic-core' 'libdl.so'

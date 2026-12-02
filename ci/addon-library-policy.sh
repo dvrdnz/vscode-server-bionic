@@ -53,6 +53,17 @@ bionic_android_system_lib_dir() {
   return 1
 }
 
+# Prints whether a library appears in the dynamic dependency list of an
+# addon. The list is read from "readelf -d" and therefore contains one entry
+# per line; the comparison must not depend on that separator.
+bionic_library_is_needed() {
+  local library="$1" needed="$2" candidate
+  for candidate in $needed; do
+    [[ "$candidate" == "$library" ]] && return 0
+  done
+  return 1
+}
+
 # Prints where a required shared object is resolved from:
 #
 #   bionic-core        the Bionic core libraries of the platform
