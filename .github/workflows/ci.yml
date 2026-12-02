@@ -33,7 +33,7 @@ jobs:
       - name: Check watcher ENOSPC fallback
         run: node tests/native/bionic-watcher-fallback.test.cjs
       - name: Check shell syntax
-        run: bash -n ci/assemble-termux-runtime.sh ci/build-path-guards.sh ci/source-provenance.sh ci/toolchain-lock.sh tests/ci/check-build-path-guards.sh tests/ci/check-container-guard.sh tests/ci/check-bionic-elf.sh ci/check-bionic-elf.sh tests/ci/check-toolchain-bootstrap.sh tests/ci/check-package-pin-preflight.sh tests/ci/check-toolchain-version-checks.sh tests/ci/check-native-artifact-policy.sh tests/ci/check-bionic-extension-signatures.sh tests/ci/check-bionic-extension-exclusions.sh tests/ci/check-model3-contract.sh tests/ci/check-pipeline-contract.sh tests/ci/check-source-provenance.sh packaging/build-deb.sh tools/check-termux-deb-prefix.sh tests/packaging/check-build-deb-fails-closed.sh tests/packaging/check-termux-prefix-layout.sh tests/packaging/check-getconf-contract.sh tests/ci/check-icu-symbol-audit.sh
+        run: bash -n ci/assemble-termux-runtime.sh ci/build-path-guards.sh ci/source-provenance.sh ci/toolchain-lock.sh tests/ci/check-build-path-guards.sh tests/ci/check-container-guard.sh tests/ci/check-container-env-forwarding.sh tests/ci/check-bionic-elf.sh ci/check-bionic-elf.sh tests/ci/check-toolchain-bootstrap.sh tests/ci/check-package-pin-preflight.sh tests/ci/check-toolchain-version-checks.sh tests/ci/check-native-artifact-policy.sh tests/ci/check-bionic-extension-signatures.sh tests/ci/check-bionic-extension-exclusions.sh tests/ci/check-model3-contract.sh tests/ci/check-pipeline-contract.sh tests/ci/check-source-provenance.sh packaging/build-deb.sh tools/check-termux-deb-prefix.sh tests/packaging/check-build-deb-fails-closed.sh tests/packaging/check-termux-prefix-layout.sh tests/packaging/check-getconf-contract.sh tests/ci/check-icu-symbol-audit.sh
       - name: Check Termux maintainer script syntax
         run: sh -n packaging/termux/code-server-bionic packaging/termux/server-node packaging/termux/postinst packaging/termux/prerm packaging/termux/postrm
       - name: Check package fail-closed behavior
@@ -42,6 +42,8 @@ jobs:
         run: bash tests/ci/check-build-path-guards.sh
       - name: Require pinned Termux container for assembly
         run: bash tests/ci/check-container-guard.sh
+      - name: Check container build input forwarding
+        run: bash tests/ci/check-container-env-forwarding.sh
       - name: Check Python-free Termux bootstrap preflight
         run: bash tests/ci/check-toolchain-bootstrap.sh
       - name: Check Termux package pin preflight
@@ -123,17 +125,21 @@ jobs:
           docker run --rm --platform linux/arm64 \
             --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
             --volume "${RUNNER_TEMP}/vscode-bionic-out/build-1:/data/data/com.termux/files/usr/tmp/work" \
-            --env SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
-            --env BIONIC_SOURCE_COMMIT="$SOURCE_COMMIT" \
-            --env BIONIC_SOURCE_WORKTREE_CLEAN=true \
-            --env TERMUX_IMAGE="$TERMUX_IMAGE" \
             --env PREFIX=/data/data/com.termux/files/usr \
             --env HOME=/data/data/com.termux/files/home \
             "$TERMUX_IMAGE" \
             bash -lc '
               set -Eeuo pipefail
+              # The pinned image entrypoint starts every command through
+              # "env -i" with a fixed allow-list, so a Docker environment
+              # variable never reaches the build. Every build input travels
+              # as an explicit positional argument and is re-exported here
+              # before the assembly starts.
               TERMUX_IMAGE="$1"
-              export TERMUX_IMAGE
+              SOURCE_DATE_EPOCH="$2"
+              BIONIC_SOURCE_COMMIT="$3"
+              BIONIC_SOURCE_WORKTREE_CLEAN="$4"
+              export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN
               TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
               mkdir -p "$TERMUX_WORK/out"
               TMPDIR="$TERMUX_WORK/tmp" \
@@ -141,7 +147,7 @@ jobs:
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
                 bash /workspace/ci/assemble-termux-runtime.sh
-            ' _ "$TERMUX_IMAGE"
+            ' _ "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH" "$SOURCE_COMMIT" true
       - name: Build independently a second time in a fresh container
         env:
           TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
@@ -156,17 +162,21 @@ jobs:
           docker run --rm --platform linux/arm64 \
             --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
             --volume "${RUNNER_TEMP}/vscode-bionic-out/build-2:/data/data/com.termux/files/usr/tmp/work" \
-            --env SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
-            --env BIONIC_SOURCE_COMMIT="$SOURCE_COMMIT" \
-            --env BIONIC_SOURCE_WORKTREE_CLEAN=true \
-            --env TERMUX_IMAGE="$TERMUX_IMAGE" \
             --env PREFIX=/data/data/com.termux/files/usr \
             --env HOME=/data/data/com.termux/files/home \
             "$TERMUX_IMAGE" \
             bash -lc '
               set -Eeuo pipefail
+              # The pinned image entrypoint starts every command through
+              # "env -i" with a fixed allow-list, so a Docker environment
+              # variable never reaches the build. Every build input travels
+              # as an explicit positional argument and is re-exported here
+              # before the assembly starts.
               TERMUX_IMAGE="$1"
-              export TERMUX_IMAGE
+              SOURCE_DATE_EPOCH="$2"
+              BIONIC_SOURCE_COMMIT="$3"
+              BIONIC_SOURCE_WORKTREE_CLEAN="$4"
+              export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN
               TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
               mkdir -p "$TERMUX_WORK/out"
               TMPDIR="$TERMUX_WORK/tmp" \
@@ -174,7 +184,7 @@ jobs:
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
                 bash /workspace/ci/assemble-termux-runtime.sh
-            ' _ "$TERMUX_IMAGE"
+            ' _ "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH" "$SOURCE_COMMIT" true
       - name: Require bit-for-bit identical Debian packages and provenance
         run: |
           first_dir="${RUNNER_TEMP}/vscode-bionic-out/build-1/out"

@@ -5,6 +5,13 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "$ROOT/ci/source-provenance.sh"
 SOURCE_COMMIT="$(vscode_bionic_resolve_source_commit "$ROOT")" || fail 'cannot establish clean source provenance'
+# A CI build supplies the verified source identity together with the commit
+# timestamp. If the identity arrives but the timestamp does not, a build input
+# was lost on the way into the container. Falling back to the constant default
+# would silently produce a package that is not reproducible from its commit.
+if [[ -n "${BIONIC_SOURCE_COMMIT:-}" && -z "${SOURCE_DATE_EPOCH:-}" ]]; then
+  fail 'SOURCE_DATE_EPOCH must be supplied together with the verified source commit'
+fi
 TERMUX_SYSTEM_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 TMPDIR="${TMPDIR:-$TERMUX_SYSTEM_PREFIX/tmp}"
 export TMPDIR
@@ -61,7 +68,9 @@ tool_banner_version() {
   # compilers prefix the banner with the Android build identity, for example
   # "Android (13989888, +pgo, ...) clang version 21.0.0 (...)", so the version
   # is not at a fixed field position and must not be read by field index.
-  sed -n 's/.*[[:space:]]version[[:space:]]\([0-9][0-9.]*\).*/\1/p' | head -n1
+  # awk exits after the first match instead of piping into head: a pipe that
+  # closes early would raise SIGPIPE, which fails the build under pipefail.
+  awk '{ if (match($0, /version [0-9][0-9.]*/)) { print substr($0, RSTART + 8, RLENGTH - 8); exit } }'
 }
 
 need realpath

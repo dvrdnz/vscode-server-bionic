@@ -34,7 +34,24 @@ still requires a real clean Git checkout. This ordering is required because
 `git` is installed as a build dependency inside the Termux container and is
 not available during the initial bootstrap.
 
-The complete lock-file byte sequence is SHA-256-pinned in
+The pinned image starts every command through `/entrypoint.sh`, which switches
+to the `system` user with `su -s env system -- -i ...`. The `env -i` empties
+the environment, and the entrypoint restores only `ANDROID_DATA`,
+`ANDROID_ROOT`, `HOME`, `LANG`, `PATH`, `PREFIX`, `TMPDIR`, `TZ` and
+`TERM`. A build input that is only supplied with `docker run --env` therefore
+never reaches the build. The image reference, the commit timestamp, the commit
+SHA and the clean-worktree assertion travel to the container login shell as
+positional arguments and are re-exported there before the assembly starts. The
+assembly fails closed when the verified source commit arrives without its
+timestamp, because a silently defaulted timestamp would break the
+reproducibility of the package. `tests/ci/check-container-env-forwarding.sh`
+replays that entrypoint environment and proves that every build input reaches
+the assembly.
+
+The container image is pulled in a separate workflow step, with retries for a
+throttled registry, and the digest of the pulled image is verified against the
+pinned digest before the first build starts. The complete lock-file byte
+sequence is SHA-256-pinned in
 `ci/toolchain-lock.sh` and verified before the image guard or package-manager
 activity. Updating `ci/toolchain.lock.json` therefore requires an intentional,
 reviewed update of that digest and its regression test. `TMPDIR` is resolved
@@ -49,9 +66,17 @@ The assembly stages are:
 1. Install and version-check the Termux toolchain: Node 24.22.3, bootstrap
    npm 12.2.3, npm CLI 11.20.0 pinned by Git commit, its lockfile-pinned
    node-gyp 12.4.0, Clang 21.1.8, Rust 1.100.1, the separately pinned
-   `rust-std-aarch64-linux-android` package 1.100.0-1, Python 3.14.10,
-   CMake 4.5.1 and GNU Make 4.4.1. The Android target `std`, `core` and `alloc`
-   `.rlib` files are checked before compilation. The Termux `getconf` package (0.6-1) is installed and checked; the runtime
+   `rust-std-aarch64-linux-android` package 1.100.1, Python 3.14.10,
+   CMake 4.5.1 and GNU Make 4.4.1. Before the installation, a preflight checks
+   every pinned Termux package against the repository: the pinned version must
+   still be the candidate, or at least still published, otherwise the build
+   stops with the available version named instead of failing inside the
+   package manager. The Android target `std`, `core` and `alloc`
+   `.rlib` files are checked before compilation. The compiler versions are
+   read from the toolchain lock: the installed `clang` package version and
+   the version in its banner are checked separately, because Termux reports
+   the AOSP base version in the banner and the package version in the
+   repository. The Termux `getconf` package (0.6-1) is installed and checked; the runtime
    package depends on it because Remote-SSH bootstrap queries `getconf LONG_BIT`.
    The MIT krb5 package
    (`krb5` 1.22.3) is installed at its pinned version as well: it supplies

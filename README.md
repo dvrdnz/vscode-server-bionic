@@ -58,8 +58,9 @@ The local assembly attempt downloaded and verified the pinned official server
 archive, applied all four pinned exact-byte server patches (the two Node-options patches and the two Model 3 patches), and built the five upstream addons.
 The first CI preflight then exposed a lock mismatch: the Termux container had
 Rust/Cargo 1.100.1 while the lock required 1.100.0. The compiler lock is now
-corrected to 1.100.1; the Android std package remains separately pinned at
-1.100.0-1. Rust tests/build and local interop checks passed separately, but the
+corrected to 1.100.1; the Android std package is pinned separately to the
+version Termux currently publishes, 1.100.1. Rust tests/build and local interop
+checks passed separately, but the
 complete assembly has not yet been rerun to package completion. Fifteen release
 evidence gates are now enforced in the native-artifact manifest; a package
 cannot be marked release-ready by pinning hashes alone.

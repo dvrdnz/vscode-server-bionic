@@ -31,12 +31,26 @@ grep -Fq 'source "$ROOT/ci/source-provenance.sh"' "$ASSEMBLY" || {
 grep -Fq 'SOURCE_COMMIT="$(vscode_bionic_resolve_source_commit "$ROOT")"' "$ASSEMBLY" || {
   echo 'ERROR: assembly does not resolve source identity before building' >&2; exit 1;
 }
-[[ "$(grep -Fc 'BIONIC_SOURCE_COMMIT="$SOURCE_COMMIT"' "$WORKFLOW")" -eq 2 ]] || {
-  echo 'ERROR: both independent container builds must receive the host-verified source commit' >&2; exit 1;
+# The pinned container entrypoint starts every command through "env -i" with a
+# fixed allow-list, so a Docker environment variable never reaches the build.
+# Every build input therefore travels as a positional argument and is
+# re-exported by the login shell before the assembly starts.
+for build_input in 'TERMUX_IMAGE="$1"' 'SOURCE_DATE_EPOCH="$2"' 'BIONIC_SOURCE_COMMIT="$3"' 'BIONIC_SOURCE_WORKTREE_CLEAN="$4"'; do
+  [[ "$(grep -Fc "$build_input" "$WORKFLOW")" -eq 2 ]] || {
+    echo "ERROR: both independent container builds must restore $build_input from an explicit positional argument" >&2; exit 1;
+  }
+done
+[[ "$(grep -Fc 'export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN' "$WORKFLOW")" -eq 2 ]] || {
+  echo 'ERROR: the container build programs must export every build input to the assembly' >&2; exit 1;
 }
-[[ "$(grep -Fc 'BIONIC_SOURCE_WORKTREE_CLEAN=true' "$WORKFLOW")" -eq 2 ]] || {
-  echo 'ERROR: both container builds must receive the host clean-worktree assertion' >&2; exit 1;
+[[ "$(grep -Fc "' _ \"\$TERMUX_IMAGE\" \"\$SOURCE_DATE_EPOCH\" \"\$SOURCE_COMMIT\" true" "$WORKFLOW")" -eq 2 ]] || {
+  echo 'ERROR: both container builds must pass every build input to the login shell as an argument' >&2; exit 1;
 }
+for build_input in TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN; do
+  if grep -Fq -- "--env $build_input=" "$WORKFLOW"; then
+    echo "ERROR: $build_input must not be passed as a Docker environment variable; the container entrypoint discards it" >&2; exit 1
+  fi
+done
 [[ "$(grep -Fc 'bash /workspace/ci/assemble-termux-runtime.sh' "$WORKFLOW")" -eq 2 ]] || {
   echo 'ERROR: both builds must execute the read-only mounted source tree directly' >&2; exit 1;
 }
@@ -123,6 +137,12 @@ grep -Fq 'source_worktree_clean=true' "$ASSEMBLY" || {
 grep -Fq 'SOURCE_DATE_EPOCH must be a non-negative Unix timestamp' "$ASSEMBLY" || {
   echo 'ERROR: deterministic build timestamp is not validated' >&2; exit 1;
 }
+grep -Fq 'SOURCE_DATE_EPOCH must be supplied together with the verified source commit' "$ASSEMBLY" || {
+  echo 'ERROR: a build input that never reached the container does not stop the build' >&2; exit 1;
+}
+grep -Fq 'bash tests/ci/check-container-env-forwarding.sh' "$WORKFLOW" || {
+  echo 'ERROR: the container environment forwarding regression test is not executed by CI' >&2; exit 1;
+}
 grep -Fq 'OUT_DIR must be empty before a build' "$ASSEMBLY" || {
   echo 'ERROR: assembly can reuse stale output artifacts' >&2; exit 1;
 }
@@ -171,12 +191,10 @@ path_guard_line="$(grep -nF 'vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_P
 tmpdir_create_line="$(grep -nF 'mkdir -p "$TMPDIR"' "$ASSEMBLY" | cut -d: -f1)"
 [[ -n "$verify_lock_line" && "$verify_lock_line" -lt "$guard_line" && "$verify_lock_line" -lt "$pkg_update_line" ]] || { echo 'ERROR: full lock integrity check must precede container and package operations' >&2; exit 1; }
 [[ -n "$path_guard_line" && -n "$tmpdir_create_line" && "$path_guard_line" -lt "$tmpdir_create_line" && "$tmpdir_create_line" -lt "$pkg_update_line" ]] || { echo 'ERROR: TMPDIR must be validated before it is created or package operations begin' >&2; exit 1; }
-image_env_count="$(grep -Fc -- '--env TERMUX_IMAGE="$TERMUX_IMAGE"' "$WORKFLOW")"
-[[ "$image_env_count" -eq 2 ]] || { echo "ERROR: TERMUX_IMAGE must be explicitly passed to both Docker builds (found $image_env_count)" >&2; exit 1; }
-image_arg_count="$(grep -Fc -- "' _ \"\$TERMUX_IMAGE\"" "$WORKFLOW")"
+image_arg_count="$(grep -Fc -- "' _ \"\$TERMUX_IMAGE\" \"\$SOURCE_DATE_EPOCH\" \"\$SOURCE_COMMIT\" true" "$WORKFLOW")"
 image_restore_count="$(grep -Fc -- 'TERMUX_IMAGE="$1"' "$WORKFLOW")"
 [[ "$image_arg_count" -eq 2 && "$image_restore_count" -eq 2 ]] || {
-  echo "ERROR: both Docker login shells must restore TERMUX_IMAGE from the explicit positional argument (args=$image_arg_count restores=$image_restore_count)" >&2
+  echo "ERROR: both Docker login shells must restore every build input from the explicit positional arguments (args=$image_arg_count restores=$image_restore_count)" >&2
   exit 1
 }
 extract_line="$(grep -nF 'python3 "$ROOT/ci/extract-server.py"' "$ASSEMBLY" | cut -d: -f1)"
