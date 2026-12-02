@@ -439,6 +439,9 @@ def validate_bionic_extension_exclusions(document: dict) -> None:
         fail("bionic-extension-exclusions.json: unexpected exclusion fields")
 
 
+NATIVE_ARTIFACT_ABIS = {"static-musl", "bionic", "glibc", "linux", "upstream-glibc", "upstream-native"}
+
+
 def validate_native_artifact_policy(document: dict, addons_document: dict) -> None:
     upstream = require_object(document.get("upstream"), "native-artifacts.json.upstream")
     if upstream.get("version") != "1.148.0":
@@ -493,6 +496,13 @@ def validate_native_artifact_policy(document: dict, addons_document: dict) -> No
             fail("native-artifacts.json.release_ready cannot be true with blocking ELF dispositions")
         if release_ready and artifact.get("disposition") == "keep" and artifact.get("abi") == "unknown":
             fail("native-artifacts.json.release_ready cannot be true while a kept ELF ABI is unknown")
+        abi = artifact.get("abi")
+        if not isinstance(abi, str) or abi not in NATIVE_ARTIFACT_ABIS:
+            fail(f"native-artifacts.json.artifacts[{index}].abi: unknown ABI classification {abi!r}")
+        if abi == "static-musl":
+            digest = artifact.get("upstream_sha256")
+            if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                fail(f"native-artifacts.json.artifacts[{index}].upstream_sha256: a static artifact requires a pinned lowercase SHA-256")
     require_string(gate.get("release_ready_reason"), "native-artifacts.json.release_gate.release_ready_reason")
 
 

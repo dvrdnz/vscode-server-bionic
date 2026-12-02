@@ -50,6 +50,21 @@ interpreter and GLIBC requirements through 2.28; it is not a Bionic replacement.
 
 The Kerberos addon is built from pinned source for Bionic in link mode; its upstream GLIBC artifact is replaced during assembly. Its output hash and device smoke test remain pending.
 
+## Kept AArch64 tools
+
+Three upstream tools are kept rather than replaced: the VS Code `rg`, the
+Copilot SDK `rg` and the Copilot SDK `tgrep`. Each is classified
+`static-musl` in `runtime/manifest/native-artifacts.json`. The upstream ELF
+has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so
+it depends on no C library and needs no Bionic ABI at all. The `rg` copies are
+byte-identical to each other, and so are the two `tgrep` copies.
+
+The policy engine re-verifies the pinned upstream digest and the static
+classification of every such artifact on each build, so a future upstream
+archive that ships a dynamically linked binary at one of these paths fails the
+build instead of being silently kept. Device-level invocation of these tools
+is still unverified and `kept_native_abi_verified` remains false.
+
 ## Extension signature policy
 
 Bionic Model 3 does not impose an extension-signing or certificate requirement.

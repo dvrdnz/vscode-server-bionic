@@ -71,6 +71,13 @@ class ReleaseGateTests(unittest.TestCase):
         addons = copy.deepcopy(self.addons)
         for item in addons["addons"]:
             item["sha256"] = "a" * 64
+        # The scenario is constructed explicitly. It must not depend on the
+        # shipped manifest still containing a kept artifact with an unknown
+        # ABI; the manifest is expected to classify every kept artifact.
+        for artifact in policy["artifacts"]:
+            if artifact.get("disposition") == "keep":
+                artifact["abi"] = "unknown"
+                break
         with self.assertRaisesRegex(ValueError, "kept ELF ABI is unknown"):
             validate_manifests.validate_native_artifact_policy(policy, addons)
 

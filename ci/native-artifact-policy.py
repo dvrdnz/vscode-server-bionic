@@ -33,6 +33,71 @@ def elf_arch(path: Path) -> str:
     machine = struct.unpack_from("<H", header, 18)[0]
     return {183: "aarch64", 62: "x86_64"}.get(machine, f"machine-{machine}")
 
+PT_INTERP = 3
+PT_DYNAMIC = 2
+DT_NEEDED = 1
+
+
+def elf_dynamic_facts(path: Path) -> tuple[bool, int]:
+    """Return (has_interpreter, needed_count) for a 64-bit little-endian ELF.
+
+    A statically linked binary has neither a PT_INTERP segment nor any
+    DT_NEEDED entry, so it does not depend on a C library at all.
+    """
+    try:
+        with path.open("rb") as stream:
+            header = stream.read(64)
+            if len(header) < 64 or header[:4] != b"\x7fELF":
+                fail(f"policy path is not an ELF file: {path}")
+            if header[4] != 2 or header[5] != 1:
+                fail(f"unsupported ELF class/endianness at {path}")
+            phoff = struct.unpack_from("<Q", header, 32)[0]
+            phentsize = struct.unpack_from("<H", header, 54)[0]
+            phnum = struct.unpack_from("<H", header, 56)[0]
+            has_interpreter = False
+            dynamic: tuple[int, int] | None = None
+            for index in range(phnum):
+                stream.seek(phoff + index * phentsize)
+                segment = stream.read(56)
+                if len(segment) < 56:
+                    fail(f"cannot read program headers at {path}")
+                p_type = struct.unpack_from("<I", segment, 0)[0]
+                if p_type == PT_INTERP:
+                    has_interpreter = True
+                elif p_type == PT_DYNAMIC:
+                    dynamic = (
+                        struct.unpack_from("<Q", segment, 8)[0],
+                        struct.unpack_from("<Q", segment, 32)[0],
+                    )
+            needed = 0
+            if dynamic is not None:
+                offset, size = dynamic
+                stream.seek(offset)
+                table = stream.read(size)
+                for position in range(0, len(table) - 15, 16):
+                    if struct.unpack_from("<q", table, position)[0] == DT_NEEDED:
+                        needed += 1
+    except OSError as exc:
+        fail(f"cannot inspect ELF {path}: {exc}")
+    return has_interpreter, needed
+
+
+def verify_static_classification(path: Path, rel: str) -> None:
+    """Enforce that an artifact classified as a static binary really is one."""
+    has_interpreter, needed = elf_dynamic_facts(path)
+    if has_interpreter or needed:
+        fail(
+            f"artifact classified as static is not static: {rel} "
+            f"(interpreter={has_interpreter}, needed_entries={needed})"
+        )
+
+
+def verify_upstream_digest(path: Path, rel: str, expected: str) -> None:
+    actual = sha256(path)
+    if actual != expected:
+        fail(f"upstream artifact digest mismatch for {rel}: expected {expected}, got {actual}")
+
+
 
 def load_policy(path: Path) -> tuple[dict, dict[str, dict]]:
     try:
@@ -81,6 +146,10 @@ def load_policy(path: Path) -> tuple[dict, dict[str, dict]]:
                 fail(f"unsafe replacement path: {replacement_path}")
             if not isinstance(upstream_sha256, str) or len(upstream_sha256) != 64 or any(c not in "0123456789abcdef" for c in upstream_sha256):
                 fail(f"replacement.upstream_sha256 must be lowercase SHA-256: {item['path']}")
+        if item["abi"] == "static-musl":
+            upstream_sha256 = item.get("upstream_sha256")
+            if not isinstance(upstream_sha256, str) or len(upstream_sha256) != 64 or any(c not in "0123456789abcdef" for c in upstream_sha256):
+                fail(f"static artifact requires a lowercase SHA-256 upstream_sha256: {item['path']}")
         entries[item["path"]] = item
     return data, entries
 
@@ -190,6 +259,9 @@ def verify_final_payload(root: Path, entries: dict[str, dict], replacement_root:
         actual_arch = elf_arch(target)
         if actual_arch != item["arch"]:
             fail(f"final artifact architecture mismatch for {rel}: policy={item['arch']} actual={actual_arch}")
+        if disposition == "keep" and item["abi"] == "static-musl":
+            verify_static_classification(target, rel)
+            verify_upstream_digest(target, rel, item["upstream_sha256"])
         if disposition == "replace" and replacement_path.resolve(strict=True) != target.resolve(strict=True):
             fail(f"declared replacement path does not match final server artifact: {rel}")
 
@@ -261,6 +333,9 @@ def run(root: Path, policy_path: Path, apply: bool, bootstrap: bool, verify_repl
         actual_arch = elf_arch(actual[rel])
         if actual_arch != item["arch"]:
             fail(f"architecture mismatch for {rel}: policy={item['arch']} actual={actual_arch}")
+        if item["abi"] == "static-musl":
+            verify_static_classification(actual[rel], rel)
+            verify_upstream_digest(actual[rel], rel, item["upstream_sha256"])
 
     if blockers:
         print(f"PASS: {len(entries)} upstream ELF artifacts inventoried")

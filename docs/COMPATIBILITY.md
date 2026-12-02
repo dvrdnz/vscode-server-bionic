@@ -14,6 +14,7 @@ This document records verified compatibility, not intended compatibility.
 | Remote-SSH bootstrap utility | Termux `getconf` 0.6-1 declared as a package dependency; install-time check requires `LONG_BIT=64`; device bootstrap retest pending |
 | Extension signatures | Not required by the Bionic server profile; the compiled `downloadExtension()` method forces the verification flag false before the downloader call and rejection branch, then the `vsce-sign` package is removed. The client-side UI default is not changed |
 | Kerberos authentication | The `kerberos` addon is built in link mode against the Termux MIT krb5 libraries; the loader resolves them at load time. A Negotiate or Kerberos proxy challenge has not yet been exercised on the device |
+| Kept upstream tools | The VS Code `rg`, the Copilot SDK `rg` and `tgrep` are statically linked against musl and carry no C library dependency, so they need no Bionic ABI. Digest and static classification are re-verified per build; device-level invocation is still unverified |
 | Rust `vsda` N-API | Built on Termux AArch64; 4 Rust tests passed; N-API/WASM interop 18 PASS / 0 FAIL with C++ original skipped |
 | ICU | 79.1 Termux package and six bundled-library SHA-256 values recorded in the runtime manifest; packaged runtime test pending |
 

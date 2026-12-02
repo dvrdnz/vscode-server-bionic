@@ -199,3 +199,101 @@ if python3 "$ROOT/ci/native-artifact-policy.py" "$SERVER" --policy "$TMP/policy.
 fi
 grep -q 'policy paths missing' "$TMP/out"
 echo 'PASS: missing policy paths block policy'
+
+# Static ABI classification: a keep artifact declared as a static binary must
+# really have no interpreter and no dynamic dependency, and its upstream bytes
+# must match the pinned digest.
+STATIC_DIR="$TMP/static-fixtures"
+mkdir -p "$STATIC_DIR/static/bin" "$STATIC_DIR/dynamic/bin"
+python3 - "$STATIC_DIR/static/bin/static-kept" "$STATIC_DIR/dynamic/bin/static-kept" "$STATIC_DIR/dynamic/bin/dynamic-claimed" <<'PY'
+import pathlib, struct, sys
+
+def header():
+    h = bytearray(64)
+    h[:4] = b'\x7fELF'
+    h[4] = 2
+    h[5] = 1
+    struct.pack_into('<H', h, 18, 183)
+    return h
+
+static_one, static_two, dynamic = (pathlib.Path(p) for p in sys.argv[1:4])
+static_one.write_bytes(header())
+static_two.write_bytes(header())
+
+# Same ELF, but with one PT_INTERP program header: it is no longer static.
+claimed = bytearray(header())
+struct.pack_into('<Q', claimed, 32, 64)      # e_phoff
+struct.pack_into('<H', claimed, 54, 56)      # e_phentsize
+struct.pack_into('<H', claimed, 56, 1)       # e_phnum
+claimed += bytearray(56)
+struct.pack_into('<I', claimed, 64, 3)       # p_type = PT_INTERP
+dynamic.write_bytes(claimed)
+PY
+STATIC_SHA="$(sha256sum "$STATIC_DIR/static/bin/static-kept" | awk '{print $1}')"
+DYNAMIC_SHA="$(sha256sum "$STATIC_DIR/dynamic/bin/dynamic-claimed" | awk '{print $1}')"
+cat > "$TMP/static-policy.json" <<JSON
+{
+  "schema_version": 1,
+  "upstream": {"version": "1.148.0", "commit": "661626d0e72f97806550790a98fb87116c9db825"},
+  "release_ready": true,
+  "release_gate": {"blocking_dispositions": ["unresolved", "conditional"], "unknown_artifacts_block": true},
+  "artifacts": [
+    {"path": "bin/static-kept", "format": "elf", "arch": "aarch64", "abi": "static-musl", "disposition": "keep", "upstream_sha256": "$STATIC_SHA", "consumer": "test", "evidence": "fixture"}
+  ]
+}
+JSON
+python3 "$ROOT/ci/native-artifact-policy.py" "$STATIC_DIR/static" --policy "$TMP/static-policy.json" --apply >/dev/null
+python3 "$ROOT/ci/native-artifact-policy.py" "$STATIC_DIR/static" --policy "$TMP/static-policy.json" --verify-final >/dev/null
+echo 'PASS: a genuinely static artifact is accepted and its digest is verified'
+
+cat > "$TMP/static-dynamic-policy.json" <<JSON
+{
+  "schema_version": 1,
+  "upstream": {"version": "1.148.0", "commit": "661626d0e72f97806550790a98fb87116c9db825"},
+  "release_ready": true,
+  "release_gate": {"blocking_dispositions": ["unresolved", "conditional"], "unknown_artifacts_block": true},
+  "artifacts": [
+    {"path": "bin/static-kept", "format": "elf", "arch": "aarch64", "abi": "static-musl", "disposition": "keep", "upstream_sha256": "$STATIC_SHA", "consumer": "test", "evidence": "fixture"},
+    {"path": "bin/dynamic-claimed", "format": "elf", "arch": "aarch64", "abi": "static-musl", "disposition": "keep", "upstream_sha256": "$DYNAMIC_SHA", "consumer": "test", "evidence": "fixture"}
+  ]
+}
+JSON
+if python3 "$ROOT/ci/native-artifact-policy.py" "$STATIC_DIR/dynamic" --policy "$TMP/static-dynamic-policy.json" --apply >"$TMP/out" 2>&1; then
+  echo 'FAIL: an artifact with an interpreter was accepted as static' >&2; exit 1
+fi
+grep -q 'classified as static is not static' "$TMP/out"
+echo 'PASS: an artifact with a dynamic interpreter is rejected as static'
+
+cat > "$TMP/static-wrong-digest-policy.json" <<JSON
+{
+  "schema_version": 1,
+  "upstream": {"version": "1.148.0", "commit": "661626d0e72f97806550790a98fb87116c9db825"},
+  "release_ready": true,
+  "release_gate": {"blocking_dispositions": ["unresolved", "conditional"], "unknown_artifacts_block": true},
+  "artifacts": [
+    {"path": "bin/static-kept", "format": "elf", "arch": "aarch64", "abi": "static-musl", "disposition": "keep", "upstream_sha256": "0000000000000000000000000000000000000000000000000000000000000000", "consumer": "test", "evidence": "fixture"}
+  ]
+}
+JSON
+if python3 "$ROOT/ci/native-artifact-policy.py" "$STATIC_DIR/static" --policy "$TMP/static-wrong-digest-policy.json" --apply >"$TMP/out" 2>&1; then
+  echo 'FAIL: a static artifact with a mismatched upstream digest was accepted' >&2; exit 1
+fi
+grep -q 'upstream artifact digest mismatch' "$TMP/out"
+echo 'PASS: a static artifact with a mismatched upstream digest is rejected'
+
+cat > "$TMP/static-missing-digest-policy.json" <<JSON
+{
+  "schema_version": 1,
+  "upstream": {"version": "1.148.0", "commit": "661626d0e72f97806550790a98fb87116c9db825"},
+  "release_ready": true,
+  "release_gate": {"blocking_dispositions": ["unresolved", "conditional"], "unknown_artifacts_block": true},
+  "artifacts": [
+    {"path": "bin/static-kept", "format": "elf", "arch": "aarch64", "abi": "static-musl", "disposition": "keep", "consumer": "test", "evidence": "fixture"}
+  ]
+}
+JSON
+if python3 "$ROOT/ci/native-artifact-policy.py" "$STATIC_DIR/static" --policy "$TMP/static-missing-digest-policy.json" --apply >"$TMP/out" 2>&1; then
+  echo 'FAIL: a static artifact without a pinned upstream digest was accepted' >&2; exit 1
+fi
+grep -q 'requires a lowercase SHA-256 upstream_sha256' "$TMP/out"
+echo 'PASS: a static artifact without a pinned upstream digest is rejected'

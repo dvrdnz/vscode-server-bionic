@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY = ROOT / "runtime/manifest/native-artifacts.json"
 
 ALLOWED_DISPOSITIONS = {"keep", "replace", "remove", "conditional", "unresolved"}
+ALLOWED_ABIS = {"static-musl", "bionic", "glibc", "linux", "upstream-glibc", "upstream-native"}
 REQUIRED_FIELDS = {"path", "format", "arch", "abi", "disposition", "consumer", "evidence"}
 BLOCKING_DISPOSITIONS = {"conditional", "unresolved"}
 
@@ -65,8 +66,8 @@ def main() -> None:
         fail("release_ready cannot be true while any required evidence gate is false")
     unknown_kept = [item.get("path") for item in data.get("artifacts", [])
                     if item.get("disposition") == "keep" and item.get("abi") == "unknown"]
-    if data.get("release_ready") is True and unknown_kept:
-        fail("release_ready cannot be true while kept ELF ABI is unknown: " + ", ".join(unknown_kept))
+    if unknown_kept:
+        fail("kept ELF ABI is unknown: " + ", ".join(unknown_kept))
     blocking = gate.get("blocking_dispositions")
     if not isinstance(blocking, list) or not BLOCKING_DISPOSITIONS.issubset(set(blocking)):
         fail("release gate must block both conditional and unresolved artifacts")
@@ -101,6 +102,12 @@ def main() -> None:
         for field in ("format", "arch", "abi", "consumer", "evidence"):
             if not isinstance(artifact[field], str) or not artifact[field].strip():
                 errors.append(f"{path}: {field} must be a non-empty string")
+        if isinstance(artifact.get("abi"), str) and artifact["abi"] not in ALLOWED_ABIS:
+            errors.append(f"{path}: unknown abi classification {artifact['abi']!r}")
+        if artifact.get("abi") == "static-musl":
+            digest = artifact.get("upstream_sha256")
+            if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                errors.append(f"{path}: static artifact requires a lowercase SHA-256 upstream_sha256")
         if disposition == "replace":
             replacement = artifact.get("replacement")
             if not isinstance(replacement, dict):

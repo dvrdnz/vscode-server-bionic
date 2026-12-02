@@ -94,3 +94,64 @@ Additional checks completed on the corrected tree:
 No Termux AArch64 assembly, native compilation, `.deb`, two-build reproducibility
 comparison, or physical-device validation was performed. The 15 release gates
 and seven addon output hashes remain pending; this is not a release-ready build.
+
+## Follow-up kept-tool ABI correction — 2026-12-02
+
+The three kept AArch64 tools were still classified `abi=unknown` in
+`runtime/manifest/native-artifacts.json`, which kept the release gate
+`kept_native_abi_verified` closed for a reason that turned out to be
+unfounded. Measurement against the pinned upstream archive
+(`7de23d20e30ad77c2ed3268e282c712a7b5a7cba2063c2c578477bfcae439190`,
+commit `661626d0e72f97806550790a98fb87116c9db825`) shows that
+
+- `node_modules/@vscode/ripgrep-universal/bin/linux-arm64/rg`,
+- `node_modules/@microsoft/copilot-sdk-linux-arm64/ripgrep/bin/linux-arm64/rg`,
+- `node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-arm64/tgrep`,
+- `extensions/copilot/node_modules/@github/copilot/sdk/ripgrep/bin/linux-arm64/rg`,
+- `extensions/copilot/node_modules/@github/copilot/sdk/tgrep/bin/linux-arm64/tgrep` and
+- `extensions/copilot/node_modules/@github/copilot/tgrep/bin/linux-arm64/tgrep`
+
+are statically linked: `file` reports `statically linked`, the ELF type is
+`EXEC`, there is no PT_INTERP segment, there is not a single DT_NEEDED entry,
+there is no `__libc_start_main` reference and no GLIBC_ symbol version. The
+build toolchain traces are the Alpine/musl GCC 13.2.1 and the Rust target
+`aarch64-unknown-linux-musl`. A statically linked binary therefore depends on
+no C library at all and executes unchanged on Bionic; the three `rg` copies
+are byte-identical to each other, as are the two `tgrep` copies.
+
+The corrections applied in this revision:
+
+- The six entries are classified `abi=static-musl` instead of `abi=unknown`,
+  and their upstream bytes are pinned by SHA-256 in the manifest.
+- `ci/native-artifact-policy.py` parses the program headers and the dynamic
+  table of every artifact classified as static and rejects it unless it has
+  neither an interpreter nor a single dynamic dependency. The pinned upstream
+  digest is verified in the same pass. Both checks run in the upstream
+  inventory pass and in the final payload verification.
+- `tools/validate_manifests.py` and `tests/ci/check-native-artifact-policy.py`
+  reject an unknown ABI classification, so a typo cannot silently disable the
+  enforcement, and require the pinned digest for every static artifact.
+- A kept artifact with an unknown ABI is now rejected unconditionally instead
+  of only when `release_ready` is true.
+- `tests/ci/check-native-artifact-policy.sh` covers the new behaviour with four
+  fixtures: a genuinely static artifact is accepted, an artifact with a PT_INTERP
+  segment is rejected, a mismatched upstream digest is rejected, and a static
+  artifact without a pinned digest is rejected.
+- `tests/test_release_gates.py` constructs its unknown-ABI scenario explicitly
+  instead of relying on the shipped manifest still containing one.
+
+Verification evidence for this revision:
+
+- The complete CI validate job passes: 21 steps, no failures.
+- `python3 -m unittest discover -s tests`: PASS, 17/17.
+- The policy engine ran against the real pinned upstream archive: the
+  inventory matched all 25 entries, the static classification and the pinned
+  digests of the kept tools were verified on the real files, and no artifact
+  remained unclassified.
+- `--apply --bootstrap` against a copy of the same archive removed all 14
+  `remove` artifacts and retained every `keep` and `replace` artifact.
+
+`release_ready` remains `false` and `kept_native_abi_verified` remains
+`false`: the tools are now proven not to require a Bionic ABI, but their
+device-level invocation is still unproven. No device, assembly or `.deb`
+evidence was produced by this revision.

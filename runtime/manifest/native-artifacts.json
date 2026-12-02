@@ -104,10 +104,11 @@
       "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/ripgrep/bin/linux-arm64/rg",
       "format": "elf",
       "arch": "aarch64",
-      "abi": "unknown",
+      "abi": "static-musl",
       "disposition": "keep",
       "consumer": "Microsoft Copilot SDK ripgrep resolver",
-      "evidence": "ARM64 binary has no reported GLIBC version symbols; runtime dependencies and actual invocation remain to be verified."
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda and the policy engine re-verifies both the digest and the static classification on every build. Device-level invocation of this tool remains unverified.",
+      "upstream_sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
     },
     {
       "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep",
@@ -122,10 +123,11 @@
       "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-arm64/tgrep",
       "format": "elf",
       "arch": "aarch64",
-      "abi": "unknown",
+      "abi": "static-musl",
       "disposition": "keep",
       "consumer": "Microsoft Copilot SDK tgrep resolver",
-      "evidence": "ARM64 binary has no reported GLIBC version symbols; runtime dependencies and actual invocation remain to be verified."
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 5b8a1bba33cd3df0a72202c0d2ac9f46c29edeff06b7155694f2afd6a30d39bb and the policy engine re-verifies both the digest and the static classification on every build. Device-level invocation of this tool remains unverified.",
+      "upstream_sha256": "5b8a1bba33cd3df0a72202c0d2ac9f46c29edeff06b7155694f2afd6a30d39bb"
     },
     {
       "path": "node_modules/node-pty/build/Release/pty.node",
@@ -197,10 +199,11 @@
       "path": "node_modules/@vscode/ripgrep-universal/bin/linux-arm64/rg",
       "format": "elf",
       "arch": "aarch64",
-      "abi": "unknown",
+      "abi": "static-musl",
       "disposition": "keep",
       "consumer": "VS Code ripgrep",
-      "evidence": "ARM64 binary has no reported GLIBC version symbols; runtime dependencies and invocation remain to be verified."
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda and the policy engine re-verifies both the digest and the static classification on every build. Device-level invocation of this tool remains unverified.",
+      "upstream_sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
     },
     {
       "path": "node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
@@ -272,28 +275,31 @@
       "path": "extensions/copilot/node_modules/@github/copilot/sdk/ripgrep/bin/linux-arm64/rg",
       "format": "elf",
       "arch": "aarch64",
-      "abi": "unknown",
+      "abi": "static-musl",
       "disposition": "remove",
       "consumer": "GitHub Copilot Extension SDK ripgrep",
-      "evidence": "The complete GitHub.copilot-chat extension is removed by runtime/manifest/bionic-extension-exclusions.json before native artifact inventory; no GitHub Copilot SDK or CLI consumer is shipped in the Model 3 Bionic profile."
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda and the policy engine re-verifies both the digest and the static classification on every build. Removed together with the excluded GitHub Copilot Extension SDK ripgrep tree.",
+      "upstream_sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
     },
     {
       "path": "extensions/copilot/node_modules/@github/copilot/sdk/tgrep/bin/linux-arm64/tgrep",
       "format": "elf",
       "arch": "aarch64",
-      "abi": "unknown",
+      "abi": "static-musl",
       "disposition": "remove",
       "consumer": "GitHub Copilot Extension SDK tgrep",
-      "evidence": "The complete GitHub.copilot-chat extension is removed by runtime/manifest/bionic-extension-exclusions.json before native artifact inventory; no GitHub Copilot SDK or CLI consumer is shipped in the Model 3 Bionic profile."
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642 and the policy engine re-verifies both the digest and the static classification on every build. Removed together with the excluded GitHub Copilot Extension SDK tgrep tree.",
+      "upstream_sha256": "ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642"
     },
     {
       "path": "extensions/copilot/node_modules/@github/copilot/tgrep/bin/linux-arm64/tgrep",
       "format": "elf",
       "arch": "aarch64",
-      "abi": "unknown",
+      "abi": "static-musl",
       "disposition": "remove",
       "consumer": "GitHub Copilot Extension tgrep",
-      "evidence": "The complete GitHub.copilot-chat extension is removed by runtime/manifest/bionic-extension-exclusions.json before native artifact inventory; no GitHub Copilot SDK or CLI consumer is shipped in the Model 3 Bionic profile."
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642 and the policy engine re-verifies both the digest and the static classification on every build. Removed together with the excluded GitHub Copilot Extension tgrep tree.",
+      "upstream_sha256": "ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642"
     }
   ]
 }
