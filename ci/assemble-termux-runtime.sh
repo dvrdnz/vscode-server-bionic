@@ -73,8 +73,8 @@ require_termux_available() {
 }
 
 tool_banner_version() {
-  # Extracts the version from a "<tool> version <x.y.z>" banner. Termux
-  # compilers prefix the banner with the Android build identity, for example
+  # Extracts the version from a "<tool> version <x.y.z>" banner. A banner
+  # can carry the build identity in front of the version, for example
   # "Android (13989888, +pgo, ...) clang version 21.0.0 (...)", so the version
   # is not at a fixed field position and must not be read by field index.
   # awk exits after the first match instead of piping into head: a pipe that

@@ -3,14 +3,19 @@ set -Eeuo pipefail
 
 # Regression test for the Termux toolchain version checks.
 #
-# Termux ships the Android toolchain, whose version banners are prefixed
-# with the Android build identity:
+# The published Termux clang package (clang 21.1.8-3, aarch64) prints
+#
+#   clang version 21.1.8
+#
+# as the first line of "clang --version". That banner is the fixture of this
+# test. The same binary also embeds the AOSP base version string of the
+# Android toolchain:
 #
 #   Android (13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c) clang version 21.0.0 (...)
 #
-# The version is therefore not at a fixed field position. The banner string
-# below was extracted from the published Termux clang package
-# (clang 21.1.8-3, aarch64) and is used as the fixture of this test.
+# That string is not the banner, but it shows that a banner can carry the
+# build identity in front of the version. The version is therefore read by
+# pattern and never by field index.
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 ASSEMBLY="$ROOT/ci/assemble-termux-runtime.sh"
@@ -22,7 +27,8 @@ trap 'rm -rf "$TMP"' EXIT
 failures=0
 failed() { printf 'ERROR: %s\n' "$*" >&2; failures=$((failures + 1)); }
 
-TERMUX_CLANG_BANNER='Android (13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 5e96669f06077099aa41290cdb4c5e6fa0f59349)'
+TERMUX_CLANG_BANNER='clang version 21.1.8'
+ANDROID_CLANG_BANNER='Android (13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 5e96669f06077099aa41290cdb4c5e6fa0f59349)'
 
 extract_function() {
   local name="$1"
@@ -55,9 +61,9 @@ check_version() {
   return 0
 }
 
-check_version "the Termux Android clang banner yields its version" "$TERMUX_CLANG_BANNER" "21.0.0"
+check_version "the published Termux clang banner yields its version" "$TERMUX_CLANG_BANNER" "21.1.8"
+check_version "a banner with the Android build identity yields its version" "$ANDROID_CLANG_BANNER" "21.0.0"
 check_version "a plain Linux banner yields its version" "Ubuntu clang version 17.0.6" "17.0.6"
-check_version "a banner without an OS prefix yields its version" "clang version 21.1.8" "21.1.8"
 check_version "a cmake banner yields its version" "cmake version 4.5.1" "4.5.1"
 
 if [[ -n "$(banner_version "not a version banner")" ]]; then
@@ -66,9 +72,10 @@ else
   printf 'PASS: a banner without a version fails closed\n'
 fi
 
-# The historical field extraction must be shown to be wrong for the Termux
-# banner, so that the regression cannot come back unnoticed.
-legacy_field="$(printf '%s\n' "$TERMUX_CLANG_BANNER" | awk 'NR==1 {print $3}')"
+# The historical field extraction must be shown to be wrong for a banner
+# that carries the build identity, so that the regression cannot come back
+# unnoticed.
+legacy_field="$(printf '%s\n' "$ANDROID_CLANG_BANNER" | awk 'NR==1 {print $3}')"
 if [[ "$legacy_field" == "21.0.0" ]]; then
   failed "the legacy field extraction unexpectedly yields the version"
 else
@@ -90,7 +97,8 @@ pinned_clang="$(python3 -c "import json;print(json.load(open('$LOCK'))['build_to
 pinned_banner="$(python3 -c "import json;print(json.load(open('$LOCK'))['build_tools']['clang_banner_version'])")"
 [[ -n "$pinned_clang" ]] || failed "the toolchain lock does not pin the clang version"
 [[ -n "$pinned_banner" ]] || failed "the toolchain lock does not pin the clang banner version"
-[[ "$pinned_banner" == "21.0.0" ]] || failed "the pinned clang banner version is not the published Termux value 21.0.0"
+[[ "$pinned_banner" == "21.1.8" ]] || failed "the pinned clang banner version is not the published Termux value 21.1.8"
+[[ "$pinned_banner" == "$pinned_clang" ]] || failed "the pinned clang banner version and the pinned clang package version disagree"
 actual_digest="$(sha256sum "$LOCK" | awk '{print $1}')"
 expected_digest="$(grep -oE "VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='[0-9a-f]{64}'" "$LOCK_SH" | cut -d"'" -f2)"
 [[ "$actual_digest" == "$expected_digest" ]] || failed "the toolchain lock digest does not match the lock file"

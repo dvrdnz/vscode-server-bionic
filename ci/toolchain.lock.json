@@ -18,7 +18,7 @@
   },
   "build_tools": {
     "clang": "21.1.8",
-    "clang_banner_version": "21.0.0",
+    "clang_banner_version": "21.1.8",
     "rustc": "1.100.1",
     "rust_std_aarch64_linux_android": "1.100.1",
     "python": "3.14.10",
