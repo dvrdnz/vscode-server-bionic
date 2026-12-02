@@ -64,6 +64,33 @@ def validate_relative_path(value: object, label: str) -> None:
         fail(f"{label}: unsafe relative path")
 
 
+def validate_addon_source_patch(value: object, label: str) -> None:
+    patch = require_object(value, label)
+
+    require_string(patch.get("id"), f"{label}.id")
+    operation = require_string(patch.get("operation"), f"{label}.operation")
+    if operation != "exact_byte_replacement":
+        fail(f"{label}.operation: unsupported operation {operation}")
+
+    validate_relative_path(patch.get("target_file"), f"{label}.target_file")
+    validate_sha256(
+        patch.get("expected_source_sha256"), f"{label}.expected_source_sha256"
+    )
+    validate_sha256(
+        patch.get("expected_result_sha256"), f"{label}.expected_result_sha256"
+    )
+
+    occurrences = patch.get("expected_occurrences")
+    if not isinstance(occurrences, int) or isinstance(occurrences, bool) or occurrences < 1:
+        fail(f"{label}.expected_occurrences: expected a positive integer")
+
+    find = require_string(patch.get("find"), f"{label}.find")
+    replace = require_string(patch.get("replace"), f"{label}.replace")
+    if find == replace:
+        fail(f"{label}: the replacement does not change the source")
+    require_string(patch.get("description"), f"{label}.description")
+
+
 def validate_integrity(value: object, label: str) -> None:
     integrity = require_string(value, label)
 
@@ -328,6 +355,10 @@ def validate_addons(document: dict, lock: dict) -> None:
 
         else:
             fail(f"{label}: unsupported source type {source_type}")
+
+        source_patch = addon.get("source_patch")
+        if source_patch is not None:
+            validate_addon_source_patch(source_patch, f"{label}.source_patch")
 
 
 def validate_patches(document: dict) -> None:

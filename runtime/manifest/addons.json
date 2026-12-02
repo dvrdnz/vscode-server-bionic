@@ -77,7 +77,18 @@
       "sha256": null,
       "source_type": "npm",
       "source_ref": "kerberos",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pending-first-CI-build",
+      "source_patch": {
+        "id": "kerberos-android-unix-sources",
+        "target_file": "binding.gyp",
+        "operation": "exact_byte_replacement",
+        "expected_source_sha256": "d9b8cf77bb961f8f337f6af75086d08396f0906fb739ccca2d86109d0e99f483",
+        "expected_result_sha256": "32a041a47bcc451f1f392c7c994ce2b9d9c1dc708c4be61e8efbaeed5625e0f5",
+        "expected_occurrences": 3,
+        "find": "OS==\"mac\" or OS==\"linux\"",
+        "replace": "OS==\"mac\" or OS==\"linux\" or OS==\"android\"",
+        "description": "Select the Unix/GSS implementation and the MIT krb5 link settings on Android. The pinned Termux node headers set the gyp variable OS=android, while the upstream binding.gyp only enables its Unix sources for OS=mac or OS=linux. Without the Android branch the addon compiles without kerberos_unix.cc, the KerberosClient::Step and KerberosServer::Step methods stay undefined and the addon fails to load with a missing C++ symbol."
+      }
     }
   ]
 }

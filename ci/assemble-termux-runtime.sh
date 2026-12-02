@@ -416,6 +416,17 @@ PY
     [[ "$(node -p "require('$api_dir/package.json').version")" == "$api_version" ]] || fail "$name node-addon-api version mismatch"
   fi
 
+  # The pinned Termux node headers set the gyp variable OS=android, and
+  # node-gyp copies those variables into the generated build configuration. An
+  # addon whose build file only selects its Unix implementation for OS=mac or
+  # OS=linux would compile without its platform sources, so the declared
+  # source patch is applied to the verified upstream tree before the build.
+  python3 "$ROOT/ci/apply-addon-source-patch.py" \
+    --manifest "$ROOT/runtime/manifest/addons.json" \
+    --addon "$name" \
+    --source-dir "$source" ||
+    fail "$name source patch failed"
+
   [[ -f "$source/binding.gyp" ]] || fail "$name source has no binding.gyp"
   gyp_args=(--nodedir="$TERMUX_PREFIX" --arch=arm64 --release)
   case "$name" in
@@ -483,6 +494,13 @@ fi
 for soname in libgssapi_krb5.so.2 libkrb5.so.3; do
   [[ -e "$TERMUX_PREFIX/lib/$soname" ]] || fail "Termux krb5 runtime library missing: $soname"
 done
+# The addon must actually link the GSS library. Without it the build file
+# selected no platform sources at all, the addon compiled without its Kerberos
+# implementation and failed later at load time with an undefined C++ symbol.
+case " $kerberos_needed " in
+  *" libgssapi_krb5.so.2 "*) ;;
+  *) fail "kerberos addon does not link the Termux GSS library libgssapi_krb5.so.2" ;;
+esac
 
 log 'Build Rust vsda N-API adapter'
 VSDA_ROOT="$ROOT/native/vsda-rs"

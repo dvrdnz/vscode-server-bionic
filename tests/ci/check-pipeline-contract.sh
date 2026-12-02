@@ -256,6 +256,27 @@ fi
 grep -Fq 'bash tests/ci/check-addon-library-policy.sh' "$WORKFLOW" || {
   echo 'ERROR: the addon library resolution regression test is not executed by CI' >&2; exit 1;
 }
+grep -Fq 'ci/apply-addon-source-patch.py' "$ASSEMBLY" || {
+  echo 'ERROR: the manifest-pinned addon source patch is not applied by the assembly' >&2; exit 1;
+}
+grep -Fq -- '--source-dir "$source"' "$ASSEMBLY" || {
+  echo 'ERROR: the addon source patch is not applied to the fetched addon source tree' >&2; exit 1;
+}
+grep -Fq 'kerberos-android-unix-sources' "$ROOT/runtime/manifest/addons.json" || {
+  echo 'ERROR: the addon manifest does not declare the kerberos Android source patch' >&2; exit 1;
+}
+grep -Fq 'kerberos addon does not link the Termux GSS library' "$ASSEMBLY" || {
+  echo 'ERROR: the kerberos addon is not required to link the Termux GSS library' >&2; exit 1;
+}
+grep -Fq 'ci/apply-addon-source-patch.py' "$WORKFLOW" || {
+  echo 'ERROR: the addon source patch tool is not covered by the CI Python syntax check' >&2; exit 1;
+}
+grep -Fq 'tests/test_addon_source_patch.py' "$WORKFLOW" || {
+  echo 'ERROR: the addon source patch regression test is not covered by the CI Python syntax check' >&2; exit 1;
+}
+[[ -f "$ROOT/tests/fixtures/kerberos-2.1.1-binding.gyp" ]] || {
+  echo 'ERROR: the pinned upstream kerberos binding.gyp fixture is missing' >&2; exit 1;
+}
 grep -Fq 'bash -n "$script" || exit 1' "$WORKFLOW" || {
   echo 'ERROR: the shell syntax check parses only the first script instead of every script' >&2; exit 1;
 }

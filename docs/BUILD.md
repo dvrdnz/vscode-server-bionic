@@ -141,6 +141,15 @@ lock update. The Android target `std`, `core` and `alloc`
    SONAMEs of the MIT krb5 libraries it actually uses. The upstream package
    would otherwise load `libcom_err.so.2` by name, which Termux does not ship:
    MIT krb5 1.22.3 provides `libcom_err.so.3`.
+   The pinned Termux Node headers set the gyp variable `OS=android`, and
+   node-gyp copies those variables into the generated build configuration. An
+   upstream build file that only selects its Unix implementation for
+   `OS=="mac" or OS=="linux"` therefore compiles without its platform
+   sources. The kerberos `binding.gyp` is such a file, so the manifest
+   declares a hash-pinned source patch that adds the Android branch; it is
+   applied to the verified upstream tree by `ci/apply-addon-source-patch.py`
+   before the build and the build then fails closed unless the addon really
+   links `libgssapi_krb5.so.2`.
 7. Run Rust unit tests and build the project `vsda` Node-API addon using the
    committed `Cargo.lock` and `--locked`. Run the committed N-API/CLI smoke test;
    it verifies exports, round trips, tamper rejection and short-input behavior

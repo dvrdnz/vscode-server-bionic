@@ -24,7 +24,7 @@ jobs:
       - name: Run patch application tests
         run: python3 -m unittest discover -s tests -v
       - name: Check Python syntax
-        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py ci/audit-icu-symbols.py tools/apply_patches.py tools/validate_manifests.py
+        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py ci/audit-icu-symbols.py ci/apply-addon-source-patch.py tools/apply_patches.py tools/validate_manifests.py tests/test_addon_source_patch.py
       - name: Check Node smoke-test syntax
         run: |
           node --check ci/smoke-addons.cjs
