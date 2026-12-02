@@ -163,21 +163,41 @@ chmod 0755 "$TERMUX_PACKAGE_PREFIX/bin/code-server-bionic"
 sed -e "s/@SERVER_COMMIT@/$COMMIT/g" -e "s/@NODE_VERSION@/$NODE_VERSION/g" "$ROOT/packaging/termux/postinst" > "$PKGROOT/DEBIAN/postinst"
 chmod 0755 "$PKGROOT/DEBIAN/postinst"
 for script in prerm postrm; do install -m 0755 "$ROOT/packaging/termux/$script" "$PKGROOT/DEBIAN/$script"; done
-sed "s/@VERSION@/$VERSION/" "$ROOT/packaging/termux/control.in" > "$PKGROOT/DEBIAN/control"
-if grep -E '@(VERSION|SERVER_COMMIT|NODE_VERSION)@' "$TERMUX_PACKAGE_PREFIX/bin/code-server-bionic" "$PKGROOT/DEBIAN/postinst" "$PKGROOT/DEBIAN/control" >/dev/null; then fail 'Unsubstituted package metadata placeholder remains.'; fi
-chmod 0755 "$PKGROOT/DEBIAN"
-find "$PKGROOT" -type d -exec chmod 0755 {} +
-SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
-find "$PKGROOT" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
-bash "$ROOT/ci/check-bionic-elf.sh" "$PKGROOT"
+# build_package <version> <target .deb>
+# Writes the control file with the given version, normalizes the timestamps
+# for reproducibility and builds the package. The package root already holds
+# the transformed server tree, so a second call only changes the version.
+build_package() {
+  local version="$1" target="$2"
+  sed "s/@VERSION@/$version/" "$ROOT/packaging/termux/control.in" > "$PKGROOT/DEBIAN/control"
+  if grep -E '@(VERSION|SERVER_COMMIT|NODE_VERSION)@' "$TERMUX_PACKAGE_PREFIX/bin/code-server-bionic" "$PKGROOT/DEBIAN/postinst" "$PKGROOT/DEBIAN/control" >/dev/null; then fail 'Unsubstituted package metadata placeholder remains.'; fi
+  chmod 0755 "$PKGROOT/DEBIAN"
+  find "$PKGROOT" -type d -exec chmod 0755 {} +
+  SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
+  find "$PKGROOT" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+  bash "$ROOT/ci/check-bionic-elf.sh" "$PKGROOT"
+  # dpkg-deb selects the compression type with -Z<type>. It has no
+  # --compression long option, so a long form aborts the build with
+  # "unknown option --compression=xz".
+  dpkg-deb --root-owner-group --uniform-compression -Zxz --threads-max=1 --build "$PKGROOT" "$target"
+  dpkg-deb --info "$target"
+  dpkg-deb --contents "$target" >/dev/null
+  bash "$ROOT/tools/check-termux-deb-prefix.sh" "$target"
+  (cd "$(dirname "$target")" && sha256sum "$(basename "$target")" > "$(basename "$target").sha256")
+}
 
 PACKAGE="$OUT/vscode-server-bionic_${VERSION}_aarch64.deb"
-# dpkg-deb selects the compression type with -Z<type>. It has no
-# --compression long option, so a long form aborts the build with
-# "unknown option --compression=xz".
-dpkg-deb --root-owner-group --uniform-compression -Zxz --threads-max=1 --build "$PKGROOT" "$PACKAGE"
-dpkg-deb --info "$PACKAGE"
-dpkg-deb --contents "$PACKAGE" >/dev/null
-bash "$ROOT/tools/check-termux-deb-prefix.sh" "$PACKAGE"
-(cd "$OUT" && sha256sum "$(basename "$PACKAGE")" > "$(basename "$PACKAGE").sha256")
+build_package "$VERSION" "$PACKAGE"
 printf 'PACKAGE=%s\n' "$PACKAGE"
+
+# The device test of the upgrade and rollback gate needs a second installable
+# package with a different version. The staged server tree was transformed in
+# place above, so the second package is built from the same package root
+# instead of running the whole packaging stage a second time.
+if [[ -n "${UPGRADE_TEST_VERSION:-}" ]]; then
+  UPGRADE_DIR="$OUT/upgrade-test"
+  mkdir -p "$UPGRADE_DIR"
+  UPGRADE_PACKAGE="$UPGRADE_DIR/vscode-server-bionic_${UPGRADE_TEST_VERSION}_aarch64.deb"
+  build_package "$UPGRADE_TEST_VERSION" "$UPGRADE_PACKAGE"
+  printf 'UPGRADE_TEST_PACKAGE=%s\n' "$UPGRADE_PACKAGE"
+fi

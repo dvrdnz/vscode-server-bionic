@@ -456,13 +456,6 @@ PY
   printf 'ADDON_BUILT %s %s\n' "$name" "$(sha256sum "$target" | awk '{print $1}')"
 done < "$WORK/addons.tsv"
 
-log 'Verify every built native addon against the pinned manifest hash'
-python3 "$ROOT/ci/verify-addon-hashes.py" \
-  --manifest "$ROOT/runtime/manifest/addons.json" \
-  --server-root "$PAYLOAD/server" \
-  --mode "$ADDON_HASH_MODE" ||
-  fail "the built native addons do not match the pinned manifest hashes"
-
 log 'Verify the Bionic kerberos addon and drop the upstream glibc copy'
 KERBEROS_ADDON="$PAYLOAD/server/node_modules/kerberos/build/Release/kerberos.node"
 [[ -f "$KERBEROS_ADDON" ]] || fail 'kerberos addon missing from the staged server tree'
@@ -532,6 +525,17 @@ install -m 0755 "$CARGO_TARGET_DIR/release/libvsda.so" "$VSDA_TARGET"
 install -m 0755 "$VSDA_TARGET" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
 VSDA_CLI="$CARGO_TARGET_DIR/release/vsda-cli" node "$ROOT/tests/native/vsda-napi-smoke.cjs" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
 
+# The hash comparison must run after every addon reached its final state: the
+# Rust build above replaces the upstream vsda module with the Bionic one, and
+# the upstream archive ships a prebuilt glibc vsda.node that would otherwise
+# be compared instead.
+log 'Verify every built native addon against the pinned manifest hash'
+python3 "$ROOT/ci/verify-addon-hashes.py" \
+  --manifest "$ROOT/runtime/manifest/addons.json" \
+  --server-root "$PAYLOAD/server" \
+  --mode "$ADDON_HASH_MODE" ||
+  fail "the built native addons do not match the pinned manifest hashes"
+
 log 'Stage the exact Bionic runtime'
 install -m 0755 "$NODE" "$PAYLOAD/runtime/bin/node"
 python3 - "$ROOT/runtime/manifest/runtime.json" "$WORK/toolchain" "$PAYLOAD/runtime/lib" <<'PY'
@@ -596,21 +600,19 @@ python3 "$ROOT/ci/bionic-extension-exclusions.py" \
 log 'Build the actual installable Termux .deb'
 BOOTSTRAP_SUFFIX=
 if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=~bootstrap; fi
-ADDON_HASH_MODE="$ADDON_HASH_MODE" PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1${BOOTSTRAP_SUFFIX}}" STAGE_ROOT="$STAGE" OUT_DIR="$OUT" bash "$ROOT/packaging/build-deb.sh"
-
-log 'Build the upgrade and rollback test package'
-# The device test of the upgrade/rollback gate needs two installable packages
-# with different versions. Before the release only the bootstrap mode can
-# produce packages: the release hash mode requires release_ready, and
-# release_ready in turn requires the upgrade/rollback evidence. The second
-# bootstrap version sorts above the candidate and below the release version,
-# so the device can perform a real upgrade and a real rollback.
-if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then
-  PACKAGE_VERSION="${SERVER_VERSION}-1~bootstrap2" \
-  ADDON_HASH_MODE="$ADDON_HASH_MODE" \
-  STAGE_ROOT="$STAGE" OUT_DIR="$OUT/upgrade-test" \
-    bash "$ROOT/packaging/build-deb.sh"
-fi
+# The packaging stage transforms the staged server tree in place, so it must
+# run exactly once per stage: a second invocation would compare the already
+# transformed server-main.js against the patch chain hash. The upgrade and
+# rollback test package is therefore produced by the same packaging
+# invocation. The second version sorts above the candidate and below the
+# release version, so the device can perform a real upgrade and a rollback.
+UPGRADE_TEST_VERSION=
+if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then UPGRADE_TEST_VERSION="${SERVER_VERSION}-1~bootstrap2"; fi
+ADDON_HASH_MODE="$ADDON_HASH_MODE" \
+PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1${BOOTSTRAP_SUFFIX}}" \
+UPGRADE_TEST_VERSION="$UPGRADE_TEST_VERSION" \
+STAGE_ROOT="$STAGE" OUT_DIR="$OUT" \
+  bash "$ROOT/packaging/build-deb.sh"
 
 log 'Install, verify and remove the generated .deb in Termux'
 mapfile -t PACKAGE_FILES < <(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print)

@@ -5,8 +5,11 @@ ASSEMBLY="$ROOT/ci/assemble-termux-runtime.sh"
 PACKAGING="$ROOT/packaging/build-deb.sh"
 WORKFLOW="$ROOT/.github/workflows/ci.yml"
 
+# The packaging stage transforms the staged server tree in place, so it must
+# run exactly once per stage. A second invocation would compare the already
+# transformed server-main.js against the patch chain hash and abort the build.
 count="$(grep -cF 'bash "$ROOT/packaging/build-deb.sh"' "$ASSEMBLY")"
-[[ "$count" -eq 2 ]] || { echo "ERROR: expected the candidate and the upgrade-test packaging invocation, found $count" >&2; exit 1; }
+[[ "$count" -eq 1 ]] || { echo "ERROR: expected exactly one packaging invocation, found $count" >&2; exit 1; }
 grep -Fq 'git -C "$source" submodule update --init --recursive' "$ASSEMBLY" || {
   echo 'ERROR: pinned upstream submodules are not initialized' >&2; exit 1;
 }
@@ -210,22 +213,33 @@ signature_verify_line="$(grep -nF 'bionic-extension-signatures.py" "$PAYLOAD/ser
 final_policy_line="$(grep -nF 'python3 "$ROOT/ci/native-artifact-policy.py"' "$PACKAGING" | tail -n1 | cut -d: -f1)"
 elf_audit_line="$(grep -nF 'check-bionic-elf.sh' "$PACKAGING" | head -n1 | cut -d: -f1)"
 package_root_elf_audit_line="$(grep -nF 'check-bionic-elf.sh" "$PKGROOT"' "$PACKAGING" | cut -d: -f1)"
-dpkg_build_line="$(grep -nF -- '--build "$PKGROOT" "$PACKAGE"' "$PACKAGING" | cut -d: -f1)"
+dpkg_build_line="$(grep -nF -- '--build "$PKGROOT" "$target"' "$PACKAGING" | cut -d: -f1)"
 [[ -n "$extract_line" && -n "$patch_line" && -n "$patch_copy_line" && -n "$extension_exclusion_line" && -n "$policy_apply_line" && -n "$addons_line" && "$extract_line" -lt "$patch_line" && "$patch_line" -lt "$patch_copy_line" && "$patch_copy_line" -lt "$extension_exclusion_line" && "$extension_exclusion_line" -lt "$policy_apply_line" && "$policy_apply_line" -lt "$addons_line" ]] || {
   echo 'ERROR: assembly order must be extraction, exact patches, exclusion, ELF policy, then native addon builds' >&2; exit 1;
 }
 [[ -n "$patch_chain_verify_line" && -n "$signature_disable_line" && -n "$vsce_package_remove_line" && -n "$signature_verify_line" && -n "$final_policy_line" && -n "$elf_audit_line" && -n "$package_root_elf_audit_line" && -n "$dpkg_build_line" && "$patch_chain_verify_line" -lt "$signature_disable_line" && "$signature_disable_line" -lt "$vsce_package_remove_line" && "$vsce_package_remove_line" -lt "$signature_verify_line" && "$signature_verify_line" -lt "$final_policy_line" && "$final_policy_line" -lt "$elf_audit_line" && "$elf_audit_line" -lt "$package_root_elf_audit_line" && "$package_root_elf_audit_line" -lt "$dpkg_build_line" ]] || {
   echo 'ERROR: packaging must verify each patch chain final hash before signature transformation, then verify final policies/ELFs before dpkg-deb' >&2; exit 1;
 }
+# The upgrade and rollback test package must be built from the same package
+# root. Running the whole packaging stage a second time would compare the
+# already transformed server-main.js against the patch chain hash.
+build_package_calls="$(grep -cF 'build_package "' "$PACKAGING")"
+[[ "$build_package_calls" -eq 2 ]] || {
+  echo "ERROR: the packaging stage must build the candidate and the upgrade-test package from one package root, found $build_package_calls calls" >&2
+  exit 1
+}
 if grep -Fq 'python3 "$ROOT/ci/bionic-extension-signatures.py"' "$ASSEMBLY"; then
   echo 'ERROR: signature transform must not alter server-main.js before the patch descriptor hash check' >&2; exit 1;
 fi
 grep -Fq -- '--apply --bootstrap' "$ASSEMBLY" || { echo 'ERROR: native artifact policy does not run in explicit bootstrap mode' >&2; exit 1; }
 grep -Fq 'BOOTSTRAP_SUFFIX=~bootstrap' "$ASSEMBLY" || { echo 'ERROR: bootstrap package version must sort before the eventual release' >&2; exit 1; }
-grep -Fq 'PACKAGE_VERSION="${SERVER_VERSION}-1~bootstrap2"' "$ASSEMBLY" || {
-  echo 'ERROR: the upgrade and rollback test package is not built with a second bootstrap version' >&2; exit 1;
+grep -Fq 'UPGRADE_TEST_VERSION="${SERVER_VERSION}-1~bootstrap2"' "$ASSEMBLY" || {
+  echo 'ERROR: the upgrade and rollback test package is not requested with a second bootstrap version' >&2; exit 1;
 }
-grep -Fq 'OUT_DIR="$OUT/upgrade-test"' "$ASSEMBLY" || {
+grep -Fq 'UPGRADE_TEST_VERSION' "$PACKAGING" || {
+  echo 'ERROR: the packaging stage does not build the upgrade and rollback test package' >&2; exit 1;
+}
+grep -Fq 'UPGRADE_DIR="$OUT/upgrade-test"' "$PACKAGING" || {
   echo 'ERROR: the upgrade and rollback test package must not replace the installable candidate' >&2; exit 1;
 }
 grep -Fq 'release/upgrade-test/*.deb' "$WORKFLOW" || {
@@ -301,6 +315,14 @@ grep -Fq 'ci/verify-addon-hashes.py' "$ASSEMBLY" || {
 }
 grep -Fq -- '--mode "$ADDON_HASH_MODE"' "$ASSEMBLY" || {
   echo 'ERROR: the native addon hash verification is not bound to the resolved hash mode' >&2; exit 1;
+}
+# The upstream archive ships a prebuilt glibc vsda.node that the Rust build
+# replaces. The hash comparison must therefore run after that build, or it
+# would compare the wrong file.
+addon_hash_verify_line="$(grep -nF 'python3 "$ROOT/ci/verify-addon-hashes.py"' "$ASSEMBLY" | cut -d: -f1)"
+vsda_build_line="$(grep -nF "log 'Build Rust vsda N-API adapter'" "$ASSEMBLY" | cut -d: -f1)"
+[[ -n "$addon_hash_verify_line" && -n "$vsda_build_line" && "$vsda_build_line" -lt "$addon_hash_verify_line" ]] || {
+  echo 'ERROR: the addon hash verification must run after the Rust build that replaces the upstream vsda module' >&2; exit 1;
 }
 grep -Fq 'ci/verify-addon-hashes.py' "$WORKFLOW" || {
   echo 'ERROR: the native addon hash verification is not covered by the CI Python syntax check' >&2; exit 1;

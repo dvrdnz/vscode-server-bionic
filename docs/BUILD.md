@@ -201,13 +201,17 @@ lock update. The Android target `std`, `core` and `alloc`
    Debian dpkg 1.21.22, so a long form aborts the build. The regression test
    `tests/packaging/check-dpkg-deb-options.sh` compares every option that the
    packaging stage uses with the help output of the installed `dpkg-deb`. A sentinel confirms that `$HOME/.vscode-server` is unchanged.
-   In bootstrap mode the assembly builds a second installable package,
-   `1.148.0-1~bootstrap2`, next to the candidate `1.148.0-1~bootstrap`, and
-   places it in the separate `upgrade-test` directory. The device test of the
-   upgrade and rollback gate needs two real packages of different versions,
-   and only the bootstrap mode can produce them before the release, because
-   the release hash mode requires `release_ready`. The second version sorts
-   above the candidate and below the release version `1.148.0-1`.
+   In bootstrap mode the packaging stage builds a second installable
+   package, `1.148.0-1~bootstrap2`, next to the candidate
+   `1.148.0-1~bootstrap`, and places it in the separate `upgrade-test`
+   directory. The device test of the upgrade and rollback gate needs two real
+   packages of different versions, and only the bootstrap mode can produce
+   them before the release, because the release hash mode requires
+   `release_ready`. The second version sorts above the candidate and below the
+   release version `1.148.0-1`. Both packages come from one packaging
+   invocation: the packaging stage transforms the staged server tree in place,
+   so a second invocation would compare the already transformed
+   `server-main.js` against the patch chain hash and abort the build.
 11. Repeat the complete build in a second clean container. Require the two
     `.deb` files, build provenance and addon-output hash reports to be
     byte-for-byte identical, then upload the package, checksums, provenance and
