@@ -155,3 +155,61 @@ Verification evidence for this revision:
 `false`: the tools are now proven not to require a Bionic ABI, but their
 device-level invocation is still unproven. No device, assembly or `.deb`
 evidence was produced by this revision.
+
+## Follow-up Termux package pin drift — 2026-12-02
+
+The `build-deb` job failed repeatedly on `main` while the `validate` job
+stayed green. The failing step is "Build once in a clean pinned Termux
+container"; it aborts after roughly 30 seconds, long before any compilation,
+because the bootstrap package installation fails:
+
+    pkg install ... "rust-std-aarch64-linux-android=1.100.0-1"
+
+The lock pinned the Android Rust standard library as `1.100.0-1`, but the
+current Termux repository
+(`https://packages-cf.termux.dev/apt/termux-main`, `stable`, `aarch64`)
+publishes only `1.100.1` for `rust-std-aarch64-linux-android`, next to
+`rust` `1.100.1`. The pin had been superseded between the lock update and
+the run, and nothing in the repository noticed that before the package manager
+did. The same drift affects the other pinned packages only in the sense that
+their Termux revision suffixes changed; the checks compare binary versions and
+therefore stayed valid.
+
+The corrections applied in this revision:
+
+- `ci/toolchain.lock.json` pins `rust_std_aarch64_linux_android` as
+  `1.100.1`, matching the `rust` compiler pin `1.100.1`. The lock digest
+  in `ci/toolchain-lock.sh` was updated to
+  `9b76c4e995176e0461f5381dddc0f92c375d189b05b8c9795f8dfe9cdbe64f32`.
+- `ci/toolchain-lock.sh` accepts both forms Termux uses for the Android Rust
+  standard library: the plain upstream version (`1.100.1`) and the version
+  with a Termux revision suffix (`1.100.0-1`).
+- `ci/assemble-termux-runtime.sh` verifies before `pkg install` that every
+  pinned Termux package is still the repository candidate (`apt-cache
+  policy`) or at least still published (`apt-cache madison`). The check
+  runs after `pkg update -y` and before the installation, uses the Bash-only
+  lock reader because Python is not installed at that point, and names the
+  available version in the error message instead of leaving an opaque package
+  manager failure behind.
+- `tests/ci/check-package-pin-preflight.sh` is a new functional test. It
+  extracts the preflight helpers from the assembly script, runs them against a
+  stand-in for `apt-cache` that emulates the Termux repository layout, and
+  proves that current pins are accepted while stale pins fail closed.
+- `tests/ci/check-pipeline-contract.sh` enforces the ordering contract
+  `pkg update -y` → preflight → `pkg install` and the presence of the
+  individual package checks.
+- `tests/ci/check-toolchain-bootstrap.sh` carries the new expected Rust
+  standard library version in both the expectations and the fixture.
+
+Evidence for this revision:
+
+- The complete CI validate job passes locally, including the new preflight
+  test: 22 steps, no failures.
+- A pin simulation against the real Termux index reproduced the failure: with
+  the old pin exactly one drift was found (the Rust standard library), with
+  the new pin no package drifted.
+
+`release_ready` remains `false`. This revision produced no container build,
+no `.deb` and no device evidence; it restores the build's ability to
+install its pinned toolchain and makes the next drift fail closed with a
+readable message.

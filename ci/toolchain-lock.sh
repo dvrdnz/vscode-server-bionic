@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # The early Termux bootstrap runs before Python is installed. Pin the complete
 # lock-file bytes so malformed or modified JSON cannot trigger package changes.
-VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='acd31e0e99aa998b35188da7cffef4f658a9c02ebdede4a5c67a1fb41091e823'
+VSCODE_BIONIC_TOOLCHAIN_LOCK_SHA256='9b76c4e995176e0461f5381dddc0f92c375d189b05b8c9795f8dfe9cdbe64f32'
 
 vscode_bionic_verify_toolchain_lock() {
   local lock_file="$1" actual
@@ -110,7 +110,9 @@ vscode_bionic_get_termux_image_ref() {
 vscode_bionic_get_rust_std_version() {
   local lock_file="$1" version
   version="$(vscode_bionic_lock_get_string "$lock_file" build_tools rust_std_aarch64_linux_android)" || return 1
-  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || {
+  # Termux publishes the Android Rust standard library either as a plain
+  # upstream version (1.100.1) or with a Termux revision suffix (1.100.0-1).
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]] || {
     printf '%s\n' 'ERROR: toolchain lock contains an invalid Android Rust std package version' >&2
     return 1
   }

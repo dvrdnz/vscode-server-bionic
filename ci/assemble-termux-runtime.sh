@@ -29,6 +29,33 @@ print("" if value is None else value)
 PY
 }
 
+
+termux_candidate_version() {
+  local package="$1" candidate
+  candidate="$(apt-cache policy "$package" 2>/dev/null | sed -n 's/^[[:space:]]*Candidate: //p' | head -n1)"
+  printf '%s' "$candidate"
+}
+
+require_termux_candidate() {
+  local package="$1" version="$2" candidate
+  candidate="$(termux_candidate_version "$package")"
+  if [[ "$candidate" != "$version" ]]; then
+    fail "pinned Termux package $package=$version is not the repository candidate (available: ${candidate:-none}); update the pin in ci/toolchain.lock.json"
+  fi
+}
+
+require_termux_available() {
+  local package="$1" version="$2" available candidate
+  candidate="$(termux_candidate_version "$package")"
+  # apt-cache madison prints "<package> | <version> | <origin>"; the version is
+  # the second field. A package that is no longer published at all must fail
+  # closed instead of being installed at an arbitrary version.
+  available="$(apt-cache madison "$package" 2>/dev/null | awk -F'[|[:space:]]+' '{print $2}' | grep -Fx "$version" || true)"
+  if [[ -z "$available" ]]; then
+    fail "pinned Termux package $package=$version is not installable from the pinned repository (candidate: ${candidate:-none}); update the pin in ci/toolchain.lock.json"
+  fi
+}
+
 need realpath
 need sha256sum
 source "$ROOT/ci/build-path-guards.sh"
@@ -42,8 +69,24 @@ vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
 vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TMPDIR" "$WORK" "$STAGE" "$OUT"
 mkdir -p "$TMPDIR"
 need pkg
+need apt-cache
 log 'Install Termux build dependencies'
 pkg update -y
+
+log 'Verify that every pinned Termux package version is still available'
+# The bootstrap has no Python yet, so the pins are read with the Bash-only
+# lock reader. A stale pin fails here with the available version named,
+# instead of an opaque package-manager error during installation.
+preflight_node="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages nodejs-lts)"
+preflight_icu="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages libicu)"
+preflight_npm="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages npm)"
+preflight_krb5="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages krb5)"
+require_termux_candidate nodejs-lts "$preflight_node"
+require_termux_candidate libicu "$preflight_icu"
+require_termux_candidate npm "$preflight_npm"
+require_termux_candidate krb5 "$preflight_krb5"
+require_termux_available rust-std-aarch64-linux-android "$RUST_STD_ANDROID_VERSION"
+require_termux_available getconf "$GETCONF_VERSION"
 pkg install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 "getconf=$GETCONF_VERSION" libc++
 need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'

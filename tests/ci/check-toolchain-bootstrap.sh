@@ -14,7 +14,7 @@ if vscode_bionic_verify_toolchain_lock "$TMP/tampered.json" >/dev/null 2>&1; the
 fi
 EXPECTED_IMAGE='termux/termux-docker:aarch64'
 EXPECTED_DIGEST='sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a'
-EXPECTED_STD='1.100.0-1'
+EXPECTED_STD='1.100.1'
 EXPECTED_RUSTC='1.100.1'
 EXPECTED_GETCONF='0.6-1'
 
@@ -43,7 +43,7 @@ cat > "$TMP/valid.json" <<'JSON'
   },
   "build_tools": {
     "rustc": "1.100.1",
-    "rust_std_aarch64_linux_android": "1.100.0-1"
+    "rust_std_aarch64_linux_android": "1.100.1"
   },
   "termux_packages": {
     "getconf": "0.6-1"

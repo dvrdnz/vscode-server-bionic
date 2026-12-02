@@ -292,4 +292,20 @@ grep -Fq 'krb5' "$ROOT/packaging/termux/control.in" || {
 grep -Fq 'KRB5_CONFIG' "$ROOT/packaging/termux/server-node" || {
   echo 'ERROR: the server launcher does not point MIT krb5 at the Termux configuration' >&2; exit 1;
 }
-printf '%s\n' 'PASS: submodule, Rust std pin, container guard, getconf, watcher fallback, bootstrap/release, packaging, sentinel, hash-report, signature-policy and kerberos runtime-loading contracts'
+grep -Fq 'require_termux_candidate krb5' "$ASSEMBLY" || {
+  echo 'ERROR: pinned Termux package versions are not checked before installation' >&2; exit 1;
+}
+grep -Fq 'require_termux_available rust-std-aarch64-linux-android' "$ASSEMBLY" || {
+  echo 'ERROR: the pinned Android Rust standard library is not checked for availability' >&2; exit 1;
+}
+grep -Fq 'is not the repository candidate' "$ASSEMBLY" || {
+  echo 'ERROR: a stale package pin does not report the available version' >&2; exit 1;
+}
+preflight_line="$(grep -nF 'require_termux_candidate nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+pkg_update_line="$(grep -nF 'pkg update -y' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
+pkg_install_line="$(grep -nF 'pkg install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+[[ -n "$preflight_line" && -n "$pkg_update_line" && -n "$pkg_install_line" ]] &&
+  [[ "$pkg_update_line" -lt "$preflight_line" && "$preflight_line" -lt "$pkg_install_line" ]] || {
+  echo 'ERROR: the package pin preflight must run after pkg update and before pkg install' >&2; exit 1;
+}
+printf '%s\n' 'PASS: submodule, Rust std pin, container guard, getconf, watcher fallback, bootstrap/release, packaging, sentinel, hash-report, signature-policy, package-pin preflight and kerberos runtime-loading contracts'
