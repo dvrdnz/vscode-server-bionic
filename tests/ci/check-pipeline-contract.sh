@@ -6,7 +6,7 @@ PACKAGING="$ROOT/packaging/build-deb.sh"
 WORKFLOW="$ROOT/.github/workflows/ci.yml"
 
 count="$(grep -cF 'bash "$ROOT/packaging/build-deb.sh"' "$ASSEMBLY")"
-[[ "$count" -eq 1 ]] || { echo "ERROR: expected one packaging invocation, found $count" >&2; exit 1; }
+[[ "$count" -eq 2 ]] || { echo "ERROR: expected the candidate and the upgrade-test packaging invocation, found $count" >&2; exit 1; }
 grep -Fq 'git -C "$source" submodule update --init --recursive' "$ASSEMBLY" || {
   echo 'ERROR: pinned upstream submodules are not initialized' >&2; exit 1;
 }
@@ -222,6 +222,22 @@ if grep -Fq 'python3 "$ROOT/ci/bionic-extension-signatures.py"' "$ASSEMBLY"; the
 fi
 grep -Fq -- '--apply --bootstrap' "$ASSEMBLY" || { echo 'ERROR: native artifact policy does not run in explicit bootstrap mode' >&2; exit 1; }
 grep -Fq 'BOOTSTRAP_SUFFIX=~bootstrap' "$ASSEMBLY" || { echo 'ERROR: bootstrap package version must sort before the eventual release' >&2; exit 1; }
+grep -Fq 'PACKAGE_VERSION="${SERVER_VERSION}-1~bootstrap2"' "$ASSEMBLY" || {
+  echo 'ERROR: the upgrade and rollback test package is not built with a second bootstrap version' >&2; exit 1;
+}
+grep -Fq 'OUT_DIR="$OUT/upgrade-test"' "$ASSEMBLY" || {
+  echo 'ERROR: the upgrade and rollback test package must not replace the installable candidate' >&2; exit 1;
+}
+grep -Fq 'release/upgrade-test/*.deb' "$WORKFLOW" || {
+  echo 'ERROR: the upgrade and rollback test package is not uploaded with the candidate' >&2; exit 1;
+}
+grep -Fq 'cmp --silent "${first_upgrade[0]}" "${second_upgrade[0]}"' "$WORKFLOW" || {
+  echo 'ERROR: independent builds do not compare the upgrade and rollback test package' >&2; exit 1;
+}
+if command -v dpkg >/dev/null 2>&1; then
+  dpkg --compare-versions '1.148.0-1~bootstrap' lt '1.148.0-1~bootstrap2' || { echo 'ERROR: the upgrade test package does not sort above the candidate' >&2; exit 1; }
+  dpkg --compare-versions '1.148.0-1~bootstrap2' lt '1.148.0-1' || { echo 'ERROR: the upgrade test package blocks a normal release upgrade' >&2; exit 1; }
+fi
 if command -v dpkg >/dev/null 2>&1; then
   dpkg --compare-versions '1.148.0-1~bootstrap' lt '1.148.0-1' || { echo 'ERROR: bootstrap package version blocks a normal release upgrade' >&2; exit 1; }
 fi
@@ -279,6 +295,15 @@ grep -Fq 'tests/test_addon_source_patch.py' "$WORKFLOW" || {
 }
 grep -Fq 'bash tests/packaging/check-dpkg-deb-options.sh' "$WORKFLOW" || {
   echo 'ERROR: the dpkg-deb option regression test is not executed by CI' >&2; exit 1;
+}
+grep -Fq 'ci/verify-addon-hashes.py' "$ASSEMBLY" || {
+  echo 'ERROR: the built native addons are not verified against the pinned manifest hashes' >&2; exit 1;
+}
+grep -Fq -- '--mode "$ADDON_HASH_MODE"' "$ASSEMBLY" || {
+  echo 'ERROR: the native addon hash verification is not bound to the resolved hash mode' >&2; exit 1;
+}
+grep -Fq 'ci/verify-addon-hashes.py' "$WORKFLOW" || {
+  echo 'ERROR: the native addon hash verification is not covered by the CI Python syntax check' >&2; exit 1;
 }
 if grep -v '^[[:space:]]*#' "$ROOT/packaging/build-deb.sh" | grep -Fq -- '--compression=xz'; then
   echo 'ERROR: dpkg-deb has no --compression long option; the compression type is selected with -Z' >&2; exit 1;

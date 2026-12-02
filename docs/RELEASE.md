@@ -31,9 +31,12 @@ A release must not be published unless all applicable gates pass:
 10. The generated package passes install/removal checks in the Termux container
     and a real device Remote-SSH test.
 11. The first-build `vsda` output hash and official server archive SHA-256 are
-    promoted into the manifests; no pending hash is allowed in a release.
+    promoted into the manifests; no pending hash is allowed in a release. The
+    release build compares every built addon with its pin and fails closed on
+    a mismatch.
 12. Release assets match the published checksums.
 
 A GitHub Actions run on a generic Linux runner is not proof of Android/Bionic
 runtime compatibility. Device-side evidence must be attached to the release
-or its verification report.
+or its verification report. The procedure that produces this evidence is
+defined in [DEVICE-EVIDENCE.md](DEVICE-EVIDENCE.md).

@@ -24,7 +24,7 @@ jobs:
       - name: Run patch application tests
         run: python3 -m unittest discover -s tests -v
       - name: Check Python syntax
-        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py ci/audit-icu-symbols.py ci/apply-addon-source-patch.py tools/apply_patches.py tools/validate_manifests.py tests/test_addon_source_patch.py
+        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py ci/audit-icu-symbols.py ci/apply-addon-source-patch.py ci/verify-addon-hashes.py tools/apply_patches.py tools/validate_manifests.py tests/test_addon_source_patch.py tests/test_addon_hash_verification.py
       - name: Check Node smoke-test syntax
         run: |
           node --check ci/smoke-addons.cjs
@@ -235,6 +235,12 @@ jobs:
           test "${#first[@]}" -eq 1
           test "${#second[@]}" -eq 1
           cmp --silent "${first[0]}" "${second[0]}"
+          mapfile -t first_upgrade < <(find "$first_dir/upgrade-test" -maxdepth 1 -name '*.deb' -type f)
+          mapfile -t second_upgrade < <(find "$second_dir/upgrade-test" -maxdepth 1 -name '*.deb' -type f)
+          test "${#first_upgrade[@]}" -eq 1
+          test "${#second_upgrade[@]}" -eq 1
+          cmp --silent "${first_upgrade[0]}" "${second_upgrade[0]}"
+          cmp --silent "$first_dir/upgrade-test/$(basename "${first_upgrade[0]}").sha256" "$second_dir/upgrade-test/$(basename "${second_upgrade[0]}").sha256"
           cmp --silent "$first_dir/build-info.txt" "$second_dir/build-info.txt"
           cmp --silent "$first_dir/addon-output-hashes.json" "$second_dir/addon-output-hashes.json"
           cmp --silent "$first_dir/icu-symbol-report.txt" "$second_dir/icu-symbol-report.txt"
@@ -243,8 +249,13 @@ jobs:
           cp "$first_dir/build-info.txt" "${RUNNER_TEMP}/vscode-bionic-out/release/"
           cp "$first_dir/addon-output-hashes.json" "${RUNNER_TEMP}/vscode-bionic-out/release/"
           cp "$first_dir/icu-symbol-report.txt" "${RUNNER_TEMP}/vscode-bionic-out/release/"
+          mkdir -p "${RUNNER_TEMP}/vscode-bionic-out/release/upgrade-test"
+          cp "$first_dir/upgrade-test/"*.deb "${RUNNER_TEMP}/vscode-bionic-out/release/upgrade-test/"
+          cp "$first_dir/upgrade-test/"*.sha256 "${RUNNER_TEMP}/vscode-bionic-out/release/upgrade-test/"
           sidecar="$(basename "${first[0]}").sha256"
           (cd "${RUNNER_TEMP}/vscode-bionic-out/release" && sha256sum -c "$sidecar")
+          upgrade_sidecar="$(basename "${first_upgrade[0]}").sha256"
+          (cd "${RUNNER_TEMP}/vscode-bionic-out/release/upgrade-test" && sha256sum -c "$upgrade_sidecar")
           dpkg-deb --info "${RUNNER_TEMP}/vscode-bionic-out/release/$(basename "${first[0]}")"
       - name: Upload reproducible installable Termux package
         uses: actions/upload-artifact@v7
@@ -256,5 +267,7 @@ jobs:
             ${{ runner.temp }}/vscode-bionic-out/release/build-info.txt
             ${{ runner.temp }}/vscode-bionic-out/release/addon-output-hashes.json
             ${{ runner.temp }}/vscode-bionic-out/release/icu-symbol-report.txt
+            ${{ runner.temp }}/vscode-bionic-out/release/upgrade-test/*.deb
+            ${{ runner.temp }}/vscode-bionic-out/release/upgrade-test/*.sha256
           if-no-files-found: error
           retention-days: 30

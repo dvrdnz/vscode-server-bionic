@@ -62,6 +62,25 @@ class ReleaseGateTests(unittest.TestCase):
                 artifact["abi"] = "bionic"
         validate_manifests.validate_native_artifact_policy(policy, addons)
 
+    def test_pinned_gate_rejected_while_addon_hash_is_pending(self):
+        policy = copy.deepcopy(self.policy)
+        policy["release_gate"]["required_evidence"]["native_addon_output_hashes_pinned"] = True
+        addons = copy.deepcopy(self.addons)
+        for item in addons["addons"]:
+            item["sha256"] = "a" * 64
+        addons["addons"][0]["sha256"] = None
+        with self.assertRaisesRegex(ValueError, "native_addon_output_hashes_pinned cannot be true"):
+            validate_manifests.validate_native_artifact_policy(policy, addons)
+
+    def test_pinned_gate_required_once_every_addon_hash_is_pinned(self):
+        policy = copy.deepcopy(self.policy)
+        policy["release_gate"]["required_evidence"]["native_addon_output_hashes_pinned"] = False
+        addons = copy.deepcopy(self.addons)
+        for item in addons["addons"]:
+            item["sha256"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "must be true once every addon output hash is pinned"):
+            validate_manifests.validate_native_artifact_policy(policy, addons)
+
     def test_release_ready_rejected_while_kept_elf_abi_is_unknown(self):
         policy = copy.deepcopy(self.policy)
         policy["release_ready"] = True

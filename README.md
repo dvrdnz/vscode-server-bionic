@@ -28,21 +28,26 @@ A development test copy has demonstrated:
 - Node.js 24.22.3 running on Android Bionic.
 - Five upstream native addons built and loaded on-device.
 - The build now includes a sixth upstream native addon, `kerberos`, compiled
-  from pinned source in link mode; its first Bionic build and device check
-  remain pending.
+  from pinned source in link mode. It builds and loads on Bionic in the CI run
+  `46871197625`; the device check is covered by procedure V2 of
+  `docs/DEVICE-EVIDENCE.md`.
 - The Bionic signature-policy implementation now targets the compiled
   `downloadExtension()` call path in `out/server-main.js` and forces the local
   verification flag false before both the downloader and rejection branch.
-  Its synthetic regression fixture passes. The exact upstream 1.148.0 bundle
-  has not yet been run through this transformation; the build must fail closed
-  if the expected compiled method shape differs.
+  The transformation was applied to the complete upstream 1.148.0 bundle in
+  the CI run `46871197625`; the build fails closed if the expected compiled
+  method shape differs.
 - The native ELF policy has no remaining `unresolved` dispositions. The release
-  gate remains closed: seven addon output hashes are pending and fifteen explicit
-  evidence gates remain false (Termux build, hashes, reproducibility, package
-  install/remove, device runtime smoke, Remote-SSH, Kerberos Negotiate, exact
-  upstream signature validation, `getconf`, large-workspace watcher fallback,
-  ICU warning resolution (with payload symbol diagnostics now emitted), kept-native ABI proof, PTY lifecycle, extension
-  installation, and package upgrade/rollback).
+  gate remains closed. The CI run `46871197625` built the package twice in
+  independent containers and produced byte-identical `.deb` files, which closes
+  three of the fifteen evidence flags: the Termux AArch64 assembly, the
+  byte-identical rebuild and the exact upstream signature validation. Twelve
+  flags remain false: the seven pinned addon output hashes, the package
+  install/remove, the device runtime smoke, Remote-SSH, the Kerberos
+  Negotiate challenge, `getconf`, the large-workspace watcher fallback, the ICU
+  warning, the kept-native ABI proof, the PTY lifecycle, the extension
+  installation and the package upgrade/rollback. `docs/DEVICE-EVIDENCE.md`
+  defines one procedure per open gate.
 - VS Code Server 1.148.0 startup and Remote-SSH connection.
 - Interactive remote terminals, remote file editing, and live file watching
   in a smaller workspace. The native watcher now has an ENOSPC-triggered

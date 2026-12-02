@@ -187,7 +187,11 @@ lock update. The Android target `std`, `core` and `alloc`
    emit `addon-output-hashes.json` with the hashes of the actual staged `.node`
    files. Once all seven hashes have been reviewed and committed to the manifest,
    the same entrypoint selects release mode and refuses any pending or
-   mismatched hash. A mixed pinned/pending manifest is rejected.
+   mismatched hash. A mixed pinned/pending manifest is rejected. Every build
+   compares each staged addon with its pinned hash:
+   `ci/verify-addon-hashes.py` fails closed on a mismatch in both hash modes
+   and additionally refuses a pending hash in release mode, so a pinned hash
+   can never be decorative.
 10. Recheck runtime, addon, patch and server identity data, build the `.deb`,
    install it in the Termux container, verify the bundled Node/platform shim,
    and remove it. The package is built with
@@ -197,6 +201,13 @@ lock update. The Android target `std`, `core` and `alloc`
    Debian dpkg 1.21.22, so a long form aborts the build. The regression test
    `tests/packaging/check-dpkg-deb-options.sh` compares every option that the
    packaging stage uses with the help output of the installed `dpkg-deb`. A sentinel confirms that `$HOME/.vscode-server` is unchanged.
+   In bootstrap mode the assembly builds a second installable package,
+   `1.148.0-1~bootstrap2`, next to the candidate `1.148.0-1~bootstrap`, and
+   places it in the separate `upgrade-test` directory. The device test of the
+   upgrade and rollback gate needs two real packages of different versions,
+   and only the bootstrap mode can produce them before the release, because
+   the release hash mode requires `release_ready`. The second version sorts
+   above the candidate and below the release version `1.148.0-1`.
 11. Repeat the complete build in a second clean container. Require the two
     `.deb` files, build provenance and addon-output hash reports to be
     byte-for-byte identical, then upload the package, checksums, provenance and
@@ -219,7 +230,7 @@ validation, Remote-SSH `getconf`, large-workspace watcher fallback, ICU warning
 resolution, kept-native ABI proof, PTY lifecycle, extension installation, and
 package upgrade/rollback. `tools/validate_manifests.py` prevents
 `release_ready=true` while any flag is false or any kept ELF ABI is unknown.
-Promote hashes only after review and complete every evidence gate before release.
+Promote hashes only after review and complete every evidence gate before release. The device procedures that close the eleven device gates, the evidence record format and the atomic final flip are defined in [DEVICE-EVIDENCE.md](DEVICE-EVIDENCE.md). The addon pins, the fifteen evidence flags and `release_ready` must be flipped together, because the release hash mode refuses a manifest whose `release_ready` is not true.
 
 The Termux container is pinned by digest. Node, ICU, npm, Clang, Rust, the
 Android Rust std package, Python, CMake, Make and krb5 are version-checked;

@@ -520,6 +520,21 @@ def validate_native_artifact_policy(document: dict, addons_document: dict) -> No
             pending.append(require_string(addon.get("name"), f"addons.json.addons[{index}].name"))
     if release_ready and (pending or not all(evidence.values())):
         fail("native-artifacts.json.release_ready cannot be true while addon hashes or required device/build evidence are pending")
+    # The gate and the manifest pins must describe the same state. A gate that
+    # claims pinned hashes while the manifest still carries pending ones, or a
+    # manifest whose hashes are all pinned while the gate still denies it, both
+    # hide the real release state from the build.
+    hashes_pinned_gate = evidence.get("native_addon_output_hashes_pinned")
+    if hashes_pinned_gate and pending:
+        fail(
+            "native-artifacts.json.release_gate.required_evidence.native_addon_output_hashes_pinned"
+            " cannot be true while addon output hashes are pending: " + ", ".join(pending)
+        )
+    if not hashes_pinned_gate and not pending and addons:
+        fail(
+            "native-artifacts.json.release_gate.required_evidence.native_addon_output_hashes_pinned"
+            " must be true once every addon output hash is pinned"
+        )
     artifacts = require_list(document, "artifacts", "native-artifacts.json")
     for index, raw in enumerate(artifacts):
         artifact = require_object(raw, f"native-artifacts.json.artifacts[{index}]")
