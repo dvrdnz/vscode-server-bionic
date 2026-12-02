@@ -33,6 +33,8 @@ keeps its gate false.
 | Termux prefix | `/data/data/com.termux/files/usr` |
 | Package root | `$PREFIX/lib/vscode-server-bionic` |
 | Server tree | `$PKGROOT/.vscode-server/bin/661626d0e72f97806550790a98fb87116c9db825` |
+| Server log | `$PKGROOT/.vscode-server/.661626d0e72f97806550790a98fb87116c9db825.log` |
+| User extensions | `$PKGROOT/.vscode-server/extensions` |
 | Bundled Node | `$PKGROOT/runtime/bin/node`, `v24.22.3` |
 | Launcher | `$PREFIX/bin/code-server-bionic` |
 | Device dependencies | `libc++ openssl c-ares libsqlite zlib krb5 getconf` |
@@ -42,19 +44,21 @@ is published with the run and must be recorded before any test below runs.
 
 Set these once per session:
 
-```sh
+```
+sh
 export PREFIX=/data/data/com.termux/files/usr
 export PKGROOT="$PREFIX/lib/vscode-server-bionic"
 export COMMIT=661626d0e72f97806550790a98fb87116c9db825
 export SERVER="$PKGROOT/.vscode-server/bin/$COMMIT"
-export NODE="$PKGROOT/runtime/bin/node"
+export SERVERLOG="$PKGROOT/.vscode-server/.$COMMIT.log"
 export EVIDENCE="$HOME/vscode-bionic-evidence"
 mkdir -p "$EVIDENCE"
 ```
 
 Capture the device identity once:
 
-```sh
+```
+sh
 {
   echo "date=$(date -Is)"
   echo "android_sdk=$(getprop ro.build.version.sdk)"
@@ -65,6 +69,48 @@ Capture the device identity once:
   echo "uname=$(uname -a)"
 } | tee "$EVIDENCE/00-device.txt"
 ```
+
+## The client configuration
+
+The Remote-SSH client must find the packaged server. The setting is a map
+from the SSH host to the directory that holds the server:
+
+```
+json
+{
+  "remote.SSH.serverInstallPath": {
+    "your-termux-host-alias": "/data/data/com.termux/files/usr/lib/vscode-server-bionic"
+  }
+}
+```
+
+The client derives the rest of the layout itself. Its generated install
+script sets
+
+```
+sh
+VSCODE_AGENT_FOLDER="<serverInstallPath>/.vscode-server"
+VSCH_DIR="$VSCODE_AGENT_FOLDER/bin/$COMMIT_ID"
+VSCH_SERVER_SCRIPT="$VSCH_DIR/bin/$SERVER_APP_NAME"
+VSCH_LOGFILE="$VSCODE_AGENT_FOLDER/.$COMMIT_ID.log"
+```
+
+and starts the server with
+`"$VSCH_SERVER_SCRIPT" --start-server --server-data-dir "$VSCODE_AGENT_FOLDER"`,
+redirecting its output into `VSCH_LOGFILE`. Two consequences matter for the
+procedure:
+
+- The packaged entry point `$SERVER/bin/code-server` is the one that runs. It
+  starts `$SERVER/node`, which is the packaged launcher, not the Node binary.
+  The launcher sets `NODE_OPTIONS` with the Bionic platform shim and the
+  watcher fallback, so the fallback is active in the server process.
+- The server output, and with it the watcher fallback line, lands in
+  `VSCH_LOGFILE`. The client deletes that file before it starts a new server,
+  so the log has to be copied out before the next connection.
+
+The client only runs the upstream `bin/helpers/check-requirements.sh` while it
+installs a server. Because the package ships the server tree, the client finds
+the installation and skips that glibc check.
 
 ## Gate map
 
@@ -83,11 +129,38 @@ Capture the device identity once:
 | `package_upgrade_rollback_device_verified` | V10 |
 | `native_addon_output_hashes_pinned` | V11 |
 
-## V1 — package install and removal
+## Evidence files
+
+The collector script writes the automated parts with these names. The manual
+parts use the names in the last block.
+
+| File | Content |
+|---|---|
+| `00-device.txt` | device identity |
+| `02-package.sha256` | digests of the candidate and the upgrade-test package |
+| `04-install.log` | output of `dpkg -i` for the candidate |
+| `07-addon-smoke.log` | output of `ci/smoke-addons.cjs` |
+| `08-getconf.txt` | `getconf LONG_BIT` |
+| `09-v5-watcher-fallback.log` | output of the watcher fallback harness |
+| `10-v6-logcat-bionic-icu.txt` | `logcat -d -s bionic-icu` |
+| `11-v7-kept-tools.txt` | version output of the three kept tools |
+| `12-v11-installed-addon-hashes.txt` | digests of the seven installed addons |
+| `14-v10-upgrade-from.log`, `15-v10-upgrade-to.log`, `16-v10-rollback.log`, `17-v10-version-order.txt` | upgrade and rollback |
+| `18-v5-server-log-excerpt.txt` | the fallback line from the server log |
+| `19-v1-remove.log` | output of `dpkg -r` |
+| `20-evidence-index.txt` | index of the evidence directory |
+| `30-v4-kdc-create.log`, `31-v4-kadmin-principal.log`, `32-v4-kdc.log`, `33-v4-kinit.log`, `34-v4-negotiate.log` | Kerberos realm setup and handshake |
+| `40-v3-remote-ssh.log` | **manual**: client log of the Remote-SSH connection |
+| `41-v8-pty-lifecycle.txt` | **manual**: the five terminal steps and their result |
+| `42-v9-extension-install.log` | **manual**: output of the extension installation |
+| `43-v5-server-log.txt` | **manual**: the server log file of the device |
+
+## V1 - package install and removal
 
 Covers `termux_device_package_install_remove`.
 
-```sh
+```
+sh
 cd "$EVIDENCE"
 cp /sdcard/Download/vscode-server-bionic_*_aarch64.deb .
 sha256sum vscode-server-bionic_*_aarch64.deb | tee 01-package.sha256
@@ -96,7 +169,7 @@ dpkg-deb --info vscode-server-bionic_*_aarch64.deb | tee 02-package-info.txt
 mkdir -p "$HOME/.vscode-server"
 printf 'user-state-before-install\n' > "$HOME/.vscode-server/bionic-preserve-sentinel"
 
-pkg install ./vscode-server-bionic_*_aarch64.deb 2>&1 | tee 03-install.log
+dpkg -i ./vscode-server-bionic_*_aarch64.deb 2>&1 | tee 03-install.log
 grep -q 'vscode-server-bionic installed.' 03-install.log && echo INSTALL_POSTINST_OK
 grep -q 'Existing ~/.vscode-server was not modified.' 03-install.log && echo USER_STATE_UNTOUCHED
 
@@ -105,19 +178,30 @@ test -x "$PREFIX/bin/code-server-bionic" && echo LAUNCHER_OK
 test -x "$SERVER/node" && echo SERVER_LAUNCHER_OK
 test -f "$SERVER/out/server-main.js" && echo SERVER_PAYLOAD_OK
 test -f "$HOME/.vscode-server/bionic-preserve-sentinel" && echo USER_STATE_PRESERVED_AFTER_INSTALL
+```
 
-pkg uninstall vscode-server-bionic 2>&1 | tee 05-remove.log
+The removal is part of the last phase, because the Remote-SSH session needs
+the installed package:
+
+```
+sh
+dpkg -r vscode-server-bionic 2>&1 | tee 05-remove.log
 test ! -e "$SERVER" && echo PACKAGE_TREE_REMOVED
 test ! -e "$PREFIX/bin/code-server-bionic" && echo LAUNCHER_REMOVED
 test -f "$HOME/.vscode-server/bionic-preserve-sentinel" && echo USER_STATE_PRESERVED_AFTER_REMOVE
 ```
 
-## V2 — runtime smoke with the real addon set
+`dpkg` is used instead of `pkg`, because the Termux wrapper asks for a
+confirmation and writes that question into the log file instead of the
+terminal.
+
+## V2 - runtime smoke with the real addon set
 
 Covers `runtime_smoke_device_validation`. Use the repository test, not an
 inline reimplementation, so that the device runs the same assertions as CI.
 
-```sh
+```
+sh
 cd "$EVIDENCE"
 curl -fL "https://raw.githubusercontent.com/dvrdnz/vscode-server-bionic/<candidate-commit>/ci/smoke-addons.cjs" -o smoke-addons.cjs
 sha256sum smoke-addons.cjs | tee 06-smoke-script.sha256
@@ -135,28 +219,28 @@ A load failure is the primary device signal for the liblog, GSS and
 source-patch regressions: record the exact `dlopen failed` or
 `cannot locate symbol` line.
 
-## V3 — Remote-SSH and bootstrap
+## V3 - Remote-SSH and bootstrap
 
 Covers `remote_ssh_device_validation` and `remote_bootstrap_getconf_verified`.
 
-Reinstall the package (`pkg install`), then connect with the Remote-SSH
-client. Use the configuration that already works on this device; the client
-side must not be changed for the release candidate. Record:
+Connect with the Remote-SSH client using the configuration above. The client
+side must not be changed for the release candidate beyond that setting.
 
-- the client-side Remote-SSH output log of the connection, including the
-  exact command line that starts the server,
-- the exit status of that remote command,
-- the terminal behaviour.
+Record the client side Remote-SSH output log of the connection as
+`40-v3-remote-ssh.log`. It has to contain the line that starts the server,
+which names the packaged tree, for example
 
-The packaged server tree carries the upstream entry point
-`$SERVER/bin/code-server`, which runs `$SERVER/node $SERVER/out/server-main.js`.
-The packaged launcher `$PREFIX/bin/code-server-bionic` does the same. Whichever
-entry point the client uses, the recorded log must show the start of commit
-`661626d0e72f97806550790a98fb87116c9db825`.
+```
+Starting VS Code Server... "/data/data/com.termux/files/usr/lib/vscode-server-bionic/.vscode-server/bin/661626d0e72f97806550790a98fb87116c9db825/bin/code-server" --start-server --server-data-dir "/data/data/com.termux/files/usr/lib/vscode-server-bionic/.vscode-server" ...
+```
+
+The same log has to name the server commit `661626d0e72f97806550790a98fb87116c9db825`
+and must not contain a loader error for the bundled addons.
 
 On the device:
 
-```sh
+```
+sh
 {
   echo "getconf_LONG_BIT=$(getconf LONG_BIT)"
   echo "getconf_LONG_BIT_exit=$?"
@@ -164,62 +248,150 @@ On the device:
 } | tee "$EVIDENCE/08-getconf.txt"
 ```
 
-`getconf LONG_BIT` must print `64`. The package `postinst` already refuses
-an installation whose `getconf LONG_BIT` is not `64`, so a successful
+`getconf LONG_BIT` must print `64`. The package `postinst` already refuses an
+installation whose `getconf LONG_BIT` is not `64`, so a successful
 installation is the first half of the proof; the recorded output is the
 second half.
 
-The Remote-SSH server log must contain the server start of commit
-`661626d0e72f97806550790a98fb87116c9db825` and no loader error for the
-bundled addons.
-
-## V4 — Kerberos Negotiate challenge
+## V4 - Kerberos Negotiate challenge
 
 Covers `kerberos_negotiate_challenge`.
 
-The addon must complete a real GSSAPI exchange against a KDC. This gate
-cannot be closed without a reachable realm.
+The Termux `krb5` package ships the complete MIT Kerberos suite, including
+`krb5kdc`, `kadmin.local`, `kdb5_util` and `kinit`, so the KDC runs on the
+target itself and the test needs no second machine. The client is the
+`node-kerberos` addon that this project builds for Bionic; the acceptor is
+the same addon using the MIT krb5 keytab. A complete exchange proves that
+the Bionic addon obtains a service ticket from a real KDC and finishes a
+SPNEGO handshake.
 
-```sh
-export KRB5_CONFIG="$PREFIX/etc/krb5.conf"   # or a realm-specific file
-cat "$EVIDENCE/09-krb5.conf"                  # the exact realm configuration used
-cd "$SERVER"
-"$NODE" "$EVIDENCE/10-negotiate.cjs" 2>&1 | tee "$EVIDENCE/11-negotiate.log"
+The realm configuration goes to `$PREFIX/etc/krb5.conf`, because the
+packaged server wrapper points `KRB5_CONFIG` at exactly that file.
+
+```
+sh
+cp ~/downloads/v4-negotiate.cjs ~/
+bash ~/downloads/setup-local-kdc.sh
 ```
 
-`10-negotiate.cjs` must call `kerberos.initializeClient(service, options,
-cb)`, perform `client.step()` and write the resulting SPNEGO token. Record
-the token length and the server response. A DNS or `KDC_ERR_PREAUTH_FAILED`
-error means the realm was not reached: the gate stays false.
+The script creates the realm `BIONIC.TEST`, the principal
+`user@BIONIC.TEST` and the service principal `HTTP/localhost@BIONIC.TEST`,
+writes the keytab to `$PREFIX/etc/krb5.keytab`, starts the KDC on the
+unprivileged port 1088, obtains a TGT with `kinit` and runs the SPNEGO
+exchange.
 
-## V5 — large workspace watcher
+A successful run ends with:
+
+```
+SERVER_AUTHENTICATED_PRINCIPAL user@BIONIC.TEST
+SERVER_CONTEXT_COMPLETE true
+CLIENT_AUTHENTICATED_PRINCIPAL user@BIONIC.TEST
+CLIENT_CONTEXT_COMPLETE true
+NEGOTIATE_OK user@BIONIC.TEST HTTP@localhost
+```
+
+The initial context token carries the SPNEGO object identifier
+`1.3.6.1.5.5.2`; the `CLIENT_TOKEN_B64_PREFIX` line of the log starts with
+the matching bytes `YIIDJgYGKwYBBQUCoIIDGjCCAxag`. The evidence is
+`34-v4-negotiate.log` together with the KDC setup logs `30-v4-kdc-create.log`,
+`31-v4-kadmin-principal.log`, `32-v4-kdc.log` and `33-v4-kinit.log`.
+
+The KDC listens on the loopback interface of the device. The GSSAPI exchange
+itself is complete - service ticket, SPNEGO token, acceptor reply and mutual
+authentication - but it does not traverse a network to a remote realm.
+
+## V5 - large workspace watcher
 
 Covers `large_workspace_watcher_verified`.
 
-```sh
-mkdir -p "$HOME/bigws"
-cd "$HOME/bigws"
-for i in $(seq 1 200); do
-  mkdir -p "d$i"
-  for j in $(seq 1 500); do : > "d$i/f$j.txt"; done
-done
-cat /proc/sys/fs/inotify/max_user_watches | tee "$EVIDENCE/12-inotify-limit.txt"
-find . -type f | wc -l
+The native watcher of `@parcel/watcher` allocates **one inotify watch per
+directory**. The packaged fallback
+`$PKGROOT/runtime/bionic-watcher-fallback.cjs` reacts only to a real
+`ENOSPC` from the kernel, and it switches that one subscription to recursive
+`fs` polling. A tree with a few hundred directories therefore never
+triggers it, and the proof needs a tree that reaches the device limit.
+
+### Part A - the packaged fallback on the device
+
+`v5-watcher-fallback.cjs` grows a directory tree until the kernel refuses the
+watch with `ENOSPC`, captures the warning that the packaged fallback prints
+and checks that the polling fallback still reports a change.
+
+```
+sh
+cp ~/downloads/v5-watcher-fallback.cjs ~/
+"$SERVER/node" "$HOME/v5-watcher-fallback.cjs" --mode=real 2>&1 | tee "$EVIDENCE/09-v5-watcher-fallback.log"
 ```
 
-Open that workspace in the Remote-SSH session and change files in it. The
-server log must show the native watcher exhausting the inotify capacity and
-switching to the polling fallback:
+The script has to be started through `$SERVER/node`, because that is the
+packaged launcher and it is the launcher that puts the fallback into
+`NODE_OPTIONS`. The run ends with
+
+```
+V5_FALLBACK_LINE [Bionic] native file watcher exhausted inotify capacity; using recursive fs polling (interval=1000ms) for this subscription: <dir>
+V5_FALLBACK_MODE real-kernel-ENOSPC: the device inotify limit refused the watch
+V5_POLLING_EVENT create <dir>/v5-probe.txt
+V5_OK
+```
+
+The tree is removed again by the script. If the device limit cannot be
+reached within the directory budget, the run ends with `V5_FAIL` and the
+exit code is 1; that is a failed observation, not a partial success.
+
+`--mode=inject` replaces the native backend with a stub that fails with the
+same `ENOSPC` error. It proves the packaged fallback code path, but it does
+not prove that the device limit was reached, and its log says so in
+`V5_FALLBACK_MODE`. It is a fallback for the case where the real limit is not
+reachable, never a replacement for part B.
+
+### Part B - the server itself switches to polling
+
+The server only watches the folders that are opened in the session, so the
+limit has to be exhausted from a second process before the folder is opened.
+`v5-hold-watches.cjs` does exactly that. It runs without the packaged
+fallback on purpose, so it fails with the raw kernel error and holds the
+watches:
+
+```
+sh
+"$PKGROOT/runtime/bin/node" "$HOME/v5-hold-watches.cjs" 2>&1 | tee "$EVIDENCE/09b-v5-hold-watches.log"
+```
+
+The script prints
+
+```
+V5_LIMIT_EXHAUSTED watches_held=<n> subscriptions=<n>
+V5_HOLDING the next watcher subscription on this device must fail with ENOSPC
+```
+
+and then waits. While it waits:
+
+1. Connect with the Remote-SSH client and open a folder.
+2. The server watcher hits `ENOSPC` and switches to the polling fallback.
+3. Change a file in the opened folder and save that it was observed.
+4. Copy the server log out before the next connection, because the client
+   deletes it when it starts a new server:
+
+```
+sh
+cp "$SERVERLOG" "$EVIDENCE/43-v5-server-log.txt"
+grep -n 'native file watcher exhausted inotify capacity' "$SERVERLOG" | tee "$EVIDENCE/18-v5-server-log-excerpt.txt"
+```
+
+5. Stop the holder with `Ctrl+C`. It releases the watches and removes the
+   tree.
+
+The server log has to contain the line
 
 ```
 [Bionic] native file watcher exhausted inotify capacity; using recursive fs polling (interval=1000ms) for this subscription: <dir>
 ```
 
-`grep` the server log for that line and record it. File changes in the large
+`grep` the server log for that line and record it. File changes in the opened
 workspace must still be observed; the fallback is slower but must not lose
 events.
 
-## V6 — ICU warning
+## V6 - ICU warning
 
 Covers `icu_compatibility_warning_resolved`.
 
@@ -227,7 +399,8 @@ The warning `bionic-icu: couldn't find u_hasBinaryProperty_60` is emitted by
 the Android C library, not by this package. AOSP `libc/bionic/icu.cpp`
 implements `__find_icu_symbol()`:
 
-```c
+```
+c
 void* __find_icu_symbol(const char* symbol_name) {
   static bool found_icu = __find_icu();
   if (!found_icu) return nullptr;
@@ -250,9 +423,10 @@ The gate is closed by proving that the release candidate does not produce the
 message itself and that the message, where it appears, comes from the
 platform:
 
-```sh
-logcat -d -s bionic-icu > "$EVIDENCE/13-logcat-bionic-icu.txt" 2>&1
-grep -c 'bionic-icu' "$EVIDENCE/13-logcat-bionic-icu.txt"
+```
+sh
+logcat -d -s bionic-icu > "$EVIDENCE/10-v6-logcat-bionic-icu.txt" 2>&1
+grep -c 'bionic-icu' "$EVIDENCE/10-v6-logcat-bionic-icu.txt"
 # The server's own output must not contain the message:
 grep -c 'bionic-icu' "$EVIDENCE"/07-addon-smoke.log
 ```
@@ -261,7 +435,7 @@ Also confirm that the payload carries no ICU-60 reference of its own. The CI
 artifact `icu-symbol-report.txt` records that result for the same commit;
 compare it with the device finding.
 
-## V7 — kept native tools
+## V7 - kept native tools
 
 Covers `kept_native_abi_verified`.
 
@@ -269,7 +443,8 @@ Three upstream AArch64 tools are kept because they are statically linked and
 need no C library: the `rg` of the server, the Copilot SDK `rg` and
 `tgrep`. They must execute on the device.
 
-```sh
+```
+sh
 cd "$SERVER"
 for tool in \
   node_modules/@vscode/ripgrep-universal/bin/linux-arm64/rg \
@@ -277,56 +452,96 @@ for tool in \
   node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-arm64/tgrep
 do
   "$tool" --version && echo "TOOL_OK $tool"
-done 2>&1 | tee "$EVIDENCE/14-kept-tools.txt"
+done 2>&1 | tee "$EVIDENCE/11-v7-kept-tools.txt"
 ```
 
 Every listed tool must print its version. A missing loader or `libc.so`
 error contradicts the static classification and keeps the gate false.
 
-## V8 — PTY lifecycle
+## V8 - PTY lifecycle
 
 Covers `pty_lifecycle_device_verified`.
 
 In the Remote-SSH terminal of V3, run in this order and record the outcome of
-each step:
+each step in `41-v8-pty-lifecycle.txt`:
 
-1. Open a terminal and run `printf 'hello\n'` — output must appear.
-2. Resize the terminal — the shell must redraw at the new width.
-3. Send `SIGINT` (Ctrl+C) to a running command — the command must stop.
-4. Close the terminal and open a new one — the new terminal must start
+1. Open a terminal and run `printf 'hello\n'` - output must appear.
+2. Resize the terminal - the shell must redraw at the new width.
+3. Send `SIGINT` (Ctrl+C) to a running command - the command must stop.
+4. Close the terminal and open a new one - the new terminal must start
    cleanly.
-5. Reconnect the Remote-SSH session — the terminal must work again.
+5. Reconnect the Remote-SSH session - the terminal must work again.
 
-Record each step with its result. `Platform not supported`,
-`unknown ptyHost/* channel` or a `createProcess` timeout is a failure.
+The record has to name the five steps, because the collector looks for the
+fifth one:
 
-## V9 — extension installation
+```
+STEP1 spawn: printf 'hello\n' -> hello
+STEP2 resize: 80x24 -> 120x40, shell redrew
+STEP3 sigint: sleep 300 interrupted, exit status 130
+STEP4 reopen: new terminal started, prompt shown
+STEP5 reconnect: session reconnected, terminal works again
+```
+
+`Platform not supported`, `unknown ptyHost/* channel` or a `createProcess`
+timeout is a failure.
+
+## V9 - extension installation
 
 Covers `extension_installation_device_verified`.
 
-The Bionic profile removes `@vscode/vsce-sign` and forces the local
-verification flag to `false` in `out/server-main.js`, so an unsigned VSIX
-must install.
-
 The upstream CLI entry point `$SERVER/bin/remote-cli/code` runs
-`$SERVER/out/server-cli.js`, which implements `--install-extension`,
-`--uninstall-extension` and `--update-extensions`.
+`$SERVER/out/server-cli.js`. That script forwards `--install-extension` to the
+**running** server instance over the CLI socket and does nothing without it:
 
-```sh
-cd "$SERVER"
-ls extensions | head
-"$SERVER/bin/remote-cli/code" --install-extension /path/to/unsigned.vsix 2>&1 | tee "$EVIDENCE/15-extension-install.log"
+```
+js
+const vt = process.env.VSCODE_IPC_HOOK_CLI;
+if (!vt) { console.log("Message " + s); r(""); return; }
 ```
 
-The installation must succeed. A signature or publisher-certificate error
-means the server-side signature policy is not in effect and the gate stays
-false.
+Outside a VS Code terminal the command therefore prints a request and exits
+with 0 without installing anything. That output is not evidence. The
+installation has to run inside the Remote-SSH session, where
+`VSCODE_IPC_HOOK_CLI` points at the socket of the running server.
 
-## V10 — upgrade and rollback
+The local VSIX path of the server does not verify a publisher signature; the
+signature policy of this payload applies to the gallery download path, which
+the payload disables and from which it removes `@vscode/vsce-sign`. The
+device evidence for V9 is therefore that an **unsigned** VSIX installs and is
+present afterwards.
+
+Copy the test extension to the device and install it from the Remote-SSH
+terminal:
+
+```
+sh
+cd "$SERVER"
+echo "VSCODE_IPC_HOOK_CLI=$VSCODE_IPC_HOOK_CLI"
+test -n "$VSCODE_IPC_HOOK_CLI" || echo "NO_CLI_SOCKET: the installation would be a no-op"
+
+"$SERVER/bin/remote-cli/code" --install-extension "$HOME/bionic-smoke-1.0.0.vsix" 2>&1 | tee "$EVIDENCE/42-v9-extension-install.log"
+"$SERVER/bin/remote-cli/code" --list-extensions 2>&1 | tee -a "$EVIDENCE/42-v9-extension-install.log"
+```
+
+The log has to name the installed extension and the extension has to be
+present on disk:
+
+```
+sh
+ls -1 "$PKGROOT/.vscode-server/extensions" | tee -a "$EVIDENCE/42-v9-extension-install.log"
+grep -q 'bionic-smoke' "$EVIDENCE/42-v9-extension-install.log" && echo EXTENSION_INSTALLED
+```
+
+A signature or publisher-certificate error means the server-side signature
+policy is not in effect and the gate stays false.
+
+## V10 - upgrade and rollback
 
 Covers `package_upgrade_rollback_device_verified`.
 
-```sh
+```
+sh
 # The CI run ships two installable bootstrap packages: the candidate and the
 # upgrade-test package. The second one sorts above the candidate and below the
 # release version.
@@ -334,15 +549,18 @@ ls -l vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb \
       vscode-server-bionic_1.148.0-1~bootstrap2_aarch64.deb
 
 # Install the candidate first.
-pkg install ./vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb 2>&1 | tee 16-upgrade-from.log
+# dpkg installs a local package without a prompt and without the apt lock,
+# and it accepts a downgrade. The dependencies were verified before, so
+# nothing has to be resolved.
+dpkg -i ./vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb 2>&1 | tee 14-v10-upgrade-from.log
 dpkg -s vscode-server-bionic | grep -E '^Version:'
 
 # Upgrade to the second version.
-pkg install ./vscode-server-bionic_1.148.0-1~bootstrap2_aarch64.deb 2>&1 | tee 17-upgrade-to.log
+dpkg -i ./vscode-server-bionic_1.148.0-1~bootstrap2_aarch64.deb 2>&1 | tee 15-v10-upgrade-to.log
 dpkg -s vscode-server-bionic | grep -E '^Version:'
 
 # Roll back to the candidate.
-pkg install ./vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb 2>&1 | tee 18-rollback.log
+dpkg -i ./vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb 2>&1 | tee 16-v10-rollback.log
 dpkg -s vscode-server-bionic | grep -E '^Version:'
 
 # The version order must hold.
@@ -355,15 +573,17 @@ must restore the previous version. The release version `1.148.0-1` sorts above
 both bootstrap versions, so the later release upgrade is a normal upgrade and
 not a downgrade.
 
-## V11 — pinning the addon output hashes
+## V11 - pinning the addon output hashes
 
-Covers `native_addon_output_hashes_pinned).
+Covers `native_addon_output_hashes_pinned`.
 
 The hashes are not guessed. They are read from the artifact of the release
 build, and the release build then verifies them.
 
-```sh
-cat "$EVIDENCE/20-addon-output-hashes.json"
+```
+sh
+cat "$EVIDENCE/00-build-info.txt"
+cat addon-output-hashes.json
 ```
 
 The file lists one SHA-256 per addon:
@@ -376,7 +596,8 @@ recorded under BIONIC-013 in `REGRESSION-TRACKER.md`.
 
 Verify the copy on the device as well:
 
-```sh
+```
+sh
 cd "$SERVER"
 # Compare the installed addons with the artifact values:
 for f in node_modules/node-pty/build/Release/pty.node \
@@ -387,7 +608,7 @@ for f in node_modules/node-pty/build/Release/pty.node \
          node_modules/vsda/build/Release/vsda.node \
          node_modules/kerberos/build/Release/kerberos.node; do
   sha256sum "$f"
-done | tee "$EVIDENCE/21-installed-addon-hashes.txt"
+done | tee "$EVIDENCE/12-v11-installed-addon-hashes.txt"
 ```
 
 The installed digests must equal the digests in `addon-output-hashes.json`.

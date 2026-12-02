@@ -27,8 +27,17 @@ complete AArch64 Termux assembly or a physical-device test.
 - Full pinned-container assembly, native addon compilation, `.deb` build and
   bit-for-bit two-build comparison: demonstrated by the CI run `46871197625`
   on commit `9804e0b`.
-- Physical Termux/Remote-SSH validation: not yet demonstrated. The procedures
-  that close the eleven device gates are defined in `DEVICE-EVIDENCE.md`.
+- Physical Termux/Remote-SSH validation: partially demonstrated on the declared
+  target (Poco X7 Pro, Android 16, SDK 36) with the candidate package
+  `vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb`, digest
+  `d38cd8e42a6f8869177f43eaaab6833c808f7a1c30c04487c89c112f90c80b6a`.
+  Closed so far: V2 (all seven native addons load), the `getconf` half of V3,
+  V4 (Kerberos Negotiate challenge against a local MIT KDC on the device),
+  V6 (no `bionic-icu` output), V7 (the three kept native tools) and V11 (the
+  installed addon digests match the manifest). Open: the Remote-SSH client log
+  of V3, V5, V8, V9, the V10 upgrade and rollback, and the V1 removal.
+  The procedures that close the remaining gates are defined in
+  `DEVICE-EVIDENCE.md`.
 
 See `ARCHIVE-DEEP-AUDIT-20261201.md` for the archive input digest, defects found,
 corrections applied, and exact evidence boundary.
