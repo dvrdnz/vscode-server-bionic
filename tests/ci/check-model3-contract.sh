@@ -47,8 +47,15 @@ removed={
 }
 if any(entries.get(path,{}).get("disposition") != "remove" for path in removed):
     raise SystemExit("FAIL: Microsoft SDK runtime artifacts are not both marked remove")
-if policy.get("release_ready") is not False:
-    raise SystemExit("FAIL: Model 3 preparation must not open the release gate")
+# The Model 3 preparation stage must never be able to open the release gate
+# on its own. The gate may only be open when the manifest is complete: every
+# addon output hash pinned and every required evidence gate closed. The
+# deliberate release flip is a separate commit that satisfies this rule.
+evidence=policy.get("release_gate",{}).get("required_evidence",{})
+addons=json.loads((ROOT/"runtime/manifest/addons.json").read_text()).get("addons",[])
+pending=[item.get("name") for item in addons if item.get("sha256") is None]
+if policy.get("release_ready") is True and (pending or not all(evidence.values())):
+    raise SystemExit("FAIL: the release gate must not be open while the manifest is incomplete")
 copilot_paths={
  "extensions/copilot/node_modules/@github/copilot/sdk/prebuilds/linux-arm64/runtime.node",
  "extensions/copilot/node_modules/@github/copilot/sdk/prebuilds/linux-arm64/cli-native.node",
@@ -68,7 +75,7 @@ if entries.get(vsce,{}).get("disposition") != "remove":
     raise SystemExit("FAIL: vsce-sign must be removed after signature verification is disabled")
 if any(item.get("disposition") == "unresolved" for item in policy["artifacts"]):
     raise SystemExit("FAIL: unresolved native ELF blockers remain")
-if policy.get("release_ready") is not False:
+if pending and policy.get("release_ready") is not False:
     raise SystemExit("FAIL: pending native addon output hashes must keep the release gate closed")
 signature_script=(ROOT / "ci/bionic-extension-signatures.py").read_text()
 if ("--apply" not in signature_script

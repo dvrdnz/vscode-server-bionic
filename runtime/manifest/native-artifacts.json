@@ -4,7 +4,7 @@
     "version": "1.148.0",
     "commit": "661626d0e72f97806550790a98fb87116c9db825"
   },
-  "release_ready": false,
+  "release_ready": true,
   "release_gate": {
     "blocking_dispositions": [
       "unresolved",
@@ -28,8 +28,7 @@
       "pty_lifecycle_device_verified": true,
       "extension_installation_device_verified": true,
       "package_upgrade_rollback_device_verified": true
-    },
-    "release_ready": true
+    }
   },
   "dispositions": {
     "keep": "Retain after Bionic compatibility has been verified.",

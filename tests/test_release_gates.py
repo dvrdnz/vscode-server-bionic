@@ -64,6 +64,9 @@ class ReleaseGateTests(unittest.TestCase):
 
     def test_pinned_gate_rejected_while_addon_hash_is_pending(self):
         policy = copy.deepcopy(self.policy)
+        # The scenario is about the pin and the gate, not about the release
+        # state of the shipped manifest.
+        policy["release_ready"] = False
         policy["release_gate"]["required_evidence"]["native_addon_output_hashes_pinned"] = True
         addons = copy.deepcopy(self.addons)
         for item in addons["addons"]:
@@ -74,6 +77,9 @@ class ReleaseGateTests(unittest.TestCase):
 
     def test_pinned_gate_required_once_every_addon_hash_is_pinned(self):
         policy = copy.deepcopy(self.policy)
+        # The scenario is about the pin and the gate, not about the release
+        # state of the shipped manifest.
+        policy["release_ready"] = False
         policy["release_gate"]["required_evidence"]["native_addon_output_hashes_pinned"] = False
         addons = copy.deepcopy(self.addons)
         for item in addons["addons"]:
