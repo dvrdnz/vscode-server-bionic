@@ -21,12 +21,22 @@ A gate is closed only when all of the following hold:
 Anything else is an observation, not evidence. A failing or partial observation
 keeps its gate false.
 
+A gate may also be closed over a byte-identical payload. When the observation
+was made with a package whose runtime and native addons are byte-identical to
+the ones in the release package, the observation carries over to the release
+package. Such a gate is recorded as TRANSFERRED and never as a fresh
+observation. The proof is a digest comparison of every file of the runtime and
+of the native addons against the pinned values, plus the ownership of every
+file through `dpkg -L`. `collect-device-evidence.sh` writes that proof to
+`13-payload-identity.txt` and accepts a transfer only when that file ends with
+`PAYLOAD_IDENTITY_OK`.
+
 ## Preconditions
 
 | Item | Value |
 |---|---|
 | Package | `vscode-server-bionic`, `Architecture: aarch64` |
-| Candidate package | `vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb` |
+| Candidate package | `vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb` for the bootstrap run, `vscode-server-bionic_1.148.0-1_aarch64.deb` for the release run |
 | Upgrade-test package | `vscode-server-bionic_1.148.0-1~bootstrap2_aarch64.deb` |
 | Server commit | `661626d0e72f97806550790a98fb87116c9db825` |
 | Server version | `1.148.0` |
@@ -270,8 +280,8 @@ packaged server wrapper points `KRB5_CONFIG` at exactly that file.
 
 ```
 sh
-cp ~/downloads/v4-negotiate.cjs ~/
-bash ~/downloads/setup-local-kdc.sh
+cp ~/v4-negotiate.cjs ~/
+bash ~/setup-local-kdc.sh
 ```
 
 The script creates the realm `BIONIC.TEST`, the principal
@@ -319,7 +329,7 @@ and checks that the polling fallback still reports a change.
 
 ```
 sh
-cp ~/downloads/v5-watcher-fallback.cjs ~/
+cp ~/v5-watcher-fallback.cjs ~/
 "$SERVER/node" "$HOME/v5-watcher-fallback.cjs" --mode=real 2>&1 | tee "$EVIDENCE/09-v5-watcher-fallback.log"
 ```
 
@@ -573,6 +583,17 @@ must restore the previous version. The release version `1.148.0-1` sorts above
 both bootstrap versions, so the later release upgrade is a normal upgrade and
 not a downgrade.
 
+For the release run the roles are reversed. The candidate is the release
+package `1.148.0-1`, and the upgrade-test package `1.148.0-1~bootstrap2` sorts
+*below* it. The gate therefore installs the upgrade-test package first, upgrades
+to the release package and rolls back to the upgrade-test package:
+
+```
+sh
+dpkg --compare-versions '1.148.0-1~bootstrap2' lt '1.148.0-1' && echo ORDER_BASE_LT_TARGET
+dpkg --compare-versions '1.148.0-1~bootstrap' lt '1.148.0-1' && echo ORDER_BOOTSTRAP_LT_RELEASE
+```
+
 ## V11 - pinning the addon output hashes
 
 Covers `native_addon_output_hashes_pinned`.
@@ -619,9 +640,11 @@ The release candidate is only valid when the following hold simultaneously,
 because the release hash mode requires `release_ready` and `release_ready`
 requires the pinned hashes:
 
-1. All eleven device gates have recorded evidence. The upgrade and
-   rollback gate uses the two bootstrap packages, so its evidence exists
-   before the release build and does not depend on it.
+1. All device gates have recorded evidence, either from an observation with
+   the release package itself or as a documented transfer over a
+   byte-identical payload. The upgrade and rollback gate installs the
+   upgrade-test package, upgrades to the release package and rolls back, so its
+   evidence exists before the release build and does not depend on it.
 2. `runtime/manifest/addons.json` carries the seven pinned hashes.
 3. `runtime/manifest/native-artifacts.json` sets all fifteen
    `required_evidence` flags to `true` and `release_ready` to `true`.
@@ -638,9 +661,9 @@ One record per gate. Keep it with the release notes.
 
 ```
 gate: large_workspace_watcher_verified
-package: vscode-server-bionic_1.148.0-1~bootstrap_aarch64.deb
+package: <the package the observation was made with>
 package_sha256: <sha256>
-commit: 9804e0b
+commit: <the commit the package was built from>
 device: <model> / Android <release> (SDK <sdk>) / Termux <version>
 command: <the exact command that produced the evidence>
 output:
