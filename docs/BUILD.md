@@ -78,10 +78,14 @@ The assembly stages are:
    `rust-std-aarch64-linux-android` package 1.100.1, Python 3.14.10,
    CMake 4.5.1 and GNU Make 4.4.1. Before the installation, a preflight checks
    every pinned Termux package against the repository: the pinned version must
-   still be the candidate, or at least still published, otherwise the build
-   stops with the available version named instead of failing inside the
-   package manager. The availability check reads `apt-cache madison`, whose
-   output pads the package name and the version to a fixed width and
+   still be published there, otherwise the build stops with the published
+   versions named instead of failing inside the package manager. The pinned
+   version does not have to be the repository candidate. The toolchain lock
+   pins the exact versions the device evidence was collected with, and the
+   packaged runtime carries its own pinned Node binary instead of the one a
+   device would install from the repository, so a newer candidate leaves the
+   pin and the verified payload untouched. The check reads `apt-cache madison`,
+   whose output pads the package name and the version to a fixed width and
    right-aligns both fields; the version is therefore read by splitting on the
    pipe and trimming the field, never by a fixed field index.
 

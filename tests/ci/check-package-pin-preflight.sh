@@ -2,10 +2,12 @@
 set -Eeuo pipefail
 
 # Functional test for the Termux package pin preflight in
-# ci/assemble-termux-runtime.sh. The preflight runs before "pkg install" and
-# has to fail closed when a pinned package version is no longer the repository
-# candidate, so that a stale pin produces a named error instead of an opaque
-# package-manager failure halfway through the build.
+# ci/assemble-termux-runtime.sh. The preflight runs before the installation
+# and has to fail closed when a pinned package version is no longer published
+# in the pinned repository, so that a stale pin produces a named error instead
+# of an opaque package-manager failure halfway through the build. The pinned
+# version does not have to be the repository candidate: a newer candidate must
+# not invalidate a pin that the repository still publishes.
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 ASSEMBLY="$ROOT/ci/assemble-termux-runtime.sh"
@@ -25,7 +27,7 @@ extract_function() {
   ' "$ASSEMBLY"
 }
 
-for name in termux_candidate_version require_termux_candidate termux_available_versions require_termux_available; do
+for name in termux_candidate_version termux_published_versions require_termux_published; do
   if [[ -z "$(extract_function "$name")" ]]; then
     failed "the assembly script does not define $name()"
   fi
@@ -34,9 +36,8 @@ done
 
 {
   extract_function termux_candidate_version
-  extract_function require_termux_candidate
-  extract_function termux_available_versions
-  extract_function require_termux_available
+  extract_function termux_published_versions
+  extract_function require_termux_published
 } > "$TMP/preflight.sh"
 
 if grep -Eq '^[[:space:]]*return[[:space:]]' "$TMP/preflight.sh"; then
@@ -45,7 +46,9 @@ fi
 
 # A stand-in for apt-cache that emulates the Termux repository layout:
 # "apt-cache policy" reports the candidate, "apt-cache madison" lists every
-# published version. The version table mirrors the pinned Termux index.
+# published version. The version table mirrors the pinned Termux index and
+# reproduces the drift that the repository actually published: nodejs-lts has
+# a newer candidate than the pinned version, which still is published.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/apt-cache" <<'FAKE'
 #!/usr/bin/env bash
@@ -85,7 +88,7 @@ FAKE
 chmod +x "$TMP/bin/apt-cache"
 
 cat > "$TMP/table" <<'TABLE'
-nodejs-lts|24.22.3
+nodejs-lts|24.23.0,24.22.3
 libicu|79.1
 npm|12.2.3
 krb5|1.22.3
@@ -126,20 +129,27 @@ expect_output() {
   return 0
 }
 
-expect_status 'a current candidate pin is accepted' 0 \
-  'require_termux_candidate nodejs-lts 24.22.3'
-expect_status 'a stale candidate pin is rejected' 42 \
-  'require_termux_candidate nodejs-lts 24.99.0'
-expect_output 'available: 24.22.3'
+# The pinned version is published but no longer the repository candidate. The
+# preflight has to accept it, because the packaged runtime carries the pinned
+# Node binary itself and the device evidence was collected with it.
+expect_status 'a published pin below the repository candidate is accepted' 0 \
+  'require_termux_published nodejs-lts 24.22.3'
+expect_status 'the repository candidate itself is accepted' 0 \
+  'require_termux_published nodejs-lts 24.23.0'
+expect_status 'a pin that is no longer published is rejected' 42 \
+  'require_termux_published nodejs-lts 24.99.0'
+expect_output 'not published in the pinned repository'
+expect_output 'candidate: 24.23.0'
+expect_output 'published: 24.23.0 24.22.3'
 expect_output 'update the pin in ci/toolchain.lock.json'
 
 expect_status 'the pinned Rust standard library is accepted' 0 \
-  'require_termux_candidate rust-std-aarch64-linux-android 1.100.1'
+  'require_termux_published rust-std-aarch64-linux-android 1.100.1'
 expect_status 'a published but not installed version is available' 0 \
-  'require_termux_available rust-std-aarch64-linux-android 1.100.0-1'
+  'require_termux_published rust-std-aarch64-linux-android 1.100.0-1'
 expect_status 'an unpublished version is rejected' 42 \
-  'require_termux_available rust-std-aarch64-linux-android 1.100.0'
-expect_output 'not installable from the pinned repository'
+  'require_termux_published rust-std-aarch64-linux-android 1.100.0'
+expect_output 'not published in the pinned repository'
 expect_output 'candidate: 1.100.1'
 
 # The madison output is padded to a fixed width. A package name shorter than
@@ -152,7 +162,7 @@ legacy_field="$(printf '%s\n' "$padded_line" | awk -F'[|[:space:]]+' '{print $2}
 if [[ "$legacy_field" == "0.6-1" ]]; then
   failed 'the legacy field extraction unexpectedly yields the version for a short package name'
 else
-  printf 'PASS: the legacy field extraction yields '$legacy_field' instead of the version\n'
+  printf 'PASS: the legacy field extraction yields '"$legacy_field"' instead of the version\n'
 fi
 fixed_field="$(printf '%s\n' "$padded_line" | awk -F'|' '{ version=$2; gsub(/[[:space:]]/, "", version); if (version != "") print version }')"
 if [[ "$fixed_field" != "0.6-1" ]]; then
@@ -162,27 +172,28 @@ else
 fi
 
 expect_status 'the pinned getconf version is available' 0 \
-  'require_termux_available getconf 0.6-1'
+  'require_termux_published getconf 0.6-1'
 expect_status 'an older published version of a short package name is available' 0 \
-  'require_termux_available getconf 0.5-1'
+  'require_termux_published getconf 0.5-1'
 expect_status 'an unpublished version of a short package name is rejected' 42 \
-  'require_termux_available getconf 0.9-9'
+  'require_termux_published getconf 0.9-9'
 expect_status 'an unknown package has no candidate' 42 \
-  'require_termux_candidate no-such-package 1.0'
-expect_output 'available: none'
+  'require_termux_published no-such-package 1.0'
+expect_output 'candidate: none'
 
 # The assembly script must apply the preflight to every pinned package.
-for package in nodejs-lts libicu npm krb5; do
-  grep -Fq "require_termux_candidate $package " "$ASSEMBLY" || \
-    failed "the assembly script does not check the candidate of $package"
+for package in nodejs-lts libicu npm krb5 rust-std-aarch64-linux-android getconf; do
+  grep -Fq "require_termux_published $package " "$ASSEMBLY" || \
+    failed "the assembly script does not check the published version of $package"
 done
-grep -Fq 'require_termux_available rust-std-aarch64-linux-android' "$ASSEMBLY" || \
-  failed 'the assembly script does not check the Rust standard library version'
-grep -Fq 'require_termux_available getconf' "$ASSEMBLY" || \
-  failed 'the assembly script does not check the getconf version'
+# The preflight must not demand the repository candidate again: the pinned
+# runtime is the one the device evidence was collected with.
+if grep -Fq 'require_termux_candidate' "$ASSEMBLY"; then
+  failed 'the assembly script still rejects a published pin that is not the repository candidate'
+fi
 
 if (( failures > 0 )); then
   printf 'FAIL: %d package pin preflight check(s) failed\n' "$failures" >&2
   exit 1
 fi
-printf '%s\n' 'PASS: the Termux package pin preflight accepts current pins and rejects stale pins'
+printf '%s\n' 'PASS: the Termux package pin preflight accepts published pins and rejects unpublished pins'

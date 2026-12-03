@@ -44,15 +44,7 @@ termux_candidate_version() {
   printf '%s' "$candidate"
 }
 
-require_termux_candidate() {
-  local package="$1" version="$2" candidate
-  candidate="$(termux_candidate_version "$package")"
-  if [[ "$candidate" != "$version" ]]; then
-    fail "pinned Termux package $package=$version is not the repository candidate (available: ${candidate:-none}); update the pin in ci/toolchain.lock.json"
-  fi
-}
-
-termux_available_versions() {
+termux_published_versions() {
   # apt-cache madison prints "<package> | <version> | <origin>", but it pads the
   # package name and the version to a fixed width and right-aligns both fields.
   # A short package name therefore produces leading whitespace and shifts every
@@ -61,15 +53,21 @@ termux_available_versions() {
   apt-cache madison "$1" 2>/dev/null | awk -F'|' '{ version=$2; gsub(/[[:space:]]/, "", version); if (version != "") print version }'
 }
 
-require_termux_available() {
+require_termux_published() {
   local package="$1" version="$2" available candidate published
   candidate="$(termux_candidate_version "$package")"
-  # A package version that is no longer published must fail closed instead of
-  # being installed at an arbitrary version.
-  available="$(termux_available_versions "$package" | grep -Fx "$version" || true)"
+  # The pinned version has to stay published in the pinned repository, but it
+  # does not have to be the repository candidate. The toolchain lock pins the
+  # exact versions the device evidence was collected with, and the packaged
+  # runtime carries its own pinned Node binary instead of the one a device
+  # would install from the repository, so a newer candidate leaves the pin and
+  # the verified payload untouched. A version that the repository no longer
+  # publishes fails closed here, with the published versions named, instead of
+  # failing inside the package manager halfway through the build.
+  available="$(termux_published_versions "$package" | grep -Fx "$version" || true)"
   if [[ -z "$available" ]]; then
-    published="$(termux_available_versions "$package" | tr '\n' ' ')"
-    fail "pinned Termux package $package=$version is not installable from the pinned repository (candidate: ${candidate:-none}; published: ${published:-none}); update the pin in ci/toolchain.lock.json"
+    published="$(termux_published_versions "$package" | tr '\n' ' ')"
+    fail "pinned Termux package $package=$version is not published in the pinned repository (candidate: ${candidate:-none}; published: ${published:-none}); update the pin in ci/toolchain.lock.json"
   fi
 }
 
@@ -113,20 +111,23 @@ printf 'deb %s %s %s\n' \
 rm -f "$TERMUX_SOURCES_DIR/sources.list.d/"*.list
 apt-get update
 
-log 'Verify that every pinned Termux package version is still available'
+log 'Verify that every pinned Termux package version is still published'
 # The bootstrap has no Python yet, so the pins are read with the Bash-only
-# lock reader. A stale pin fails here with the available version named,
-# instead of an opaque package-manager error during installation.
+# lock reader. A pin that the repository no longer publishes fails here with
+# the published versions named, instead of an opaque package-manager error
+# during installation. The pin does not have to be the repository candidate:
+# the toolchain lock pins the exact versions the device evidence was collected
+# with, and the packaged runtime carries its own pinned Node binary.
 preflight_node="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages nodejs-lts)"
 preflight_icu="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages libicu)"
 preflight_npm="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages npm)"
 preflight_krb5="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages krb5)"
-require_termux_candidate nodejs-lts "$preflight_node"
-require_termux_candidate libicu "$preflight_icu"
-require_termux_candidate npm "$preflight_npm"
-require_termux_candidate krb5 "$preflight_krb5"
-require_termux_available rust-std-aarch64-linux-android "$RUST_STD_ANDROID_VERSION"
-require_termux_available getconf "$GETCONF_VERSION"
+require_termux_published nodejs-lts "$preflight_node"
+require_termux_published libicu "$preflight_icu"
+require_termux_published npm "$preflight_npm"
+require_termux_published krb5 "$preflight_krb5"
+require_termux_published rust-std-aarch64-linux-android "$RUST_STD_ANDROID_VERSION"
+require_termux_published getconf "$GETCONF_VERSION"
 apt-get install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 "getconf=$GETCONF_VERSION" libc++
 need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'

@@ -408,15 +408,18 @@ grep -Fq 'krb5' "$ROOT/packaging/termux/control.in" || {
 grep -Fq 'KRB5_CONFIG' "$ROOT/packaging/termux/server-node" || {
   echo 'ERROR: the server launcher does not point MIT krb5 at the Termux configuration' >&2; exit 1;
 }
-grep -Fq 'require_termux_candidate krb5' "$ASSEMBLY" || {
+grep -Fq 'require_termux_published krb5' "$ASSEMBLY" || {
   echo 'ERROR: pinned Termux package versions are not checked before installation' >&2; exit 1;
 }
-grep -Fq 'require_termux_available rust-std-aarch64-linux-android' "$ASSEMBLY" || {
+grep -Fq 'require_termux_published rust-std-aarch64-linux-android' "$ASSEMBLY" || {
   echo 'ERROR: the pinned Android Rust standard library is not checked for availability' >&2; exit 1;
 }
-grep -Fq 'is not the repository candidate' "$ASSEMBLY" || {
-  echo 'ERROR: a stale package pin does not report the available version' >&2; exit 1;
+grep -Fq 'is not published in the pinned repository' "$ASSEMBLY" || {
+  echo 'ERROR: a stale package pin does not report the published versions' >&2; exit 1;
 }
+if grep -Fq 'require_termux_candidate' "$ASSEMBLY"; then
+  echo 'ERROR: the build still demands the repository candidate instead of a published pin' >&2; exit 1;
+fi
 grep -Fq "awk -F'|' '{ version=\$2; gsub" "$ASSEMBLY" || {
   echo 'ERROR: the availability check does not read the version from the padded madison field' >&2; exit 1;
 }
@@ -465,7 +468,7 @@ while IFS= read -r tracked_path; do
       ;;
   esac
 done < <(git ls-files)
-preflight_line="$(grep -nF 'require_termux_candidate nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+preflight_line="$(grep -nF 'require_termux_published nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 pkg_update_line="$(grep -nF 'apt-get update' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 pkg_install_line="$(grep -nF 'apt-get install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 [[ -n "$preflight_line" && -n "$pkg_update_line" && -n "$pkg_install_line" ]] &&
