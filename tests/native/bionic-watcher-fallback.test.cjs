@@ -5,6 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
+const { pathToFileURL } = require('node:url');
 const originalLoad = Module._load;
 const originalWarn = console.warn;
 const nativeCalls = [];
@@ -141,6 +142,46 @@ async function main() {
   assert.equal(delayedNativeUnsubscribes, 1, 'native handle resolving after unsubscribe must be immediately released');
   assert.deepEqual(raceEvents, [], 'native callbacks after unsubscribe must be ignored');
 
+  // The VS Code server imports the watcher from an ES module. Node loads the
+  // package by its absolute file name in that case, so the shim has to
+  // recognise the path and has to patch module.exports in place. A hook that
+  // returns a different object is ignored by the ES module importer.
+  const esmTree = await fs.mkdtemp(path.join(os.tmpdir(), 'bionic-watcher-esm-tree-'));
+  const esmPackage = path.join(esmTree, 'node_modules', '@parcel', 'watcher');
+  await fs.mkdir(esmPackage, { recursive: true });
+  await fs.writeFile(
+    path.join(esmPackage, 'package.json'),
+    JSON.stringify({ name: '@parcel/watcher', version: '0.0.0', main: 'index.js' })
+  );
+  await fs.writeFile(path.join(esmPackage, 'index.js'), [
+    'async function nativeSubscribe(dir, callback) {',
+    "  if (dir.includes('bionic-watcher-esm-workspace-')) throw Object.assign(new Error('inotify watch limit reached: No space left on device'), { code: 'ENOSPC', errno: -28 });",
+    '  return { async unsubscribe() {} };',
+    '}',
+    'module.exports.subscribe = nativeSubscribe;',
+    'module.exports.nativeSubscribe = nativeSubscribe;',
+    'module.exports.unsubscribe = async () => {};',
+    ''
+  ].join('\n'));
+  const esmNamespace = await import(pathToFileURL(path.join(esmPackage, 'index.js')).href);
+  assert.notEqual(
+    esmNamespace.default.subscribe,
+    esmNamespace.default.nativeSubscribe,
+    'the ES module importer must see the patched subscribe function'
+  );
+  const esmWorkspace = await fs.mkdtemp(path.join(os.tmpdir(), 'bionic-watcher-esm-workspace-'));
+  const esmEvents = [];
+  const esmHandler = (error, batch) => {
+    if (error) throw error;
+    esmEvents.push(...batch);
+  };
+  const esmSubscription = await esmNamespace.default.subscribe(esmWorkspace, esmHandler);
+  await fs.writeFile(path.join(esmWorkspace, 'after-fallback.txt'), 'created');
+  await waitForEvent(esmEvents, (event) => event.type === 'create' && event.path.endsWith('/after-fallback.txt'), 'ES module import fallback');
+  await esmSubscription.unsubscribe();
+  await fs.rm(esmWorkspace, { recursive: true, force: true });
+  await fs.rm(esmTree, { recursive: true, force: true });
+
   assert.equal(warnings.length, 1, 'polling fallback activation must be visible in the server log');
   assert.equal(nativeUnsubscribes, 2, 'native subscriptions must be released when switching or unsubscribing');
   assert.deepEqual(nativeCalls, [
@@ -150,7 +191,7 @@ async function main() {
     '/tmp/bionic-watcher-callback-permission',
     raceRoot
   ]);
-  process.stdout.write('PASS: polling fallback handles ENOSPC without fs.watch, detects create/update/delete, honors ignores, releases late native subscriptions after unsubscribe, and preserves unrelated errors\n');
+  process.stdout.write('PASS: polling fallback handles ENOSPC without fs.watch, detects create/update/delete, honors ignores, releases late native subscriptions after unsubscribe, preserves unrelated errors, and also engages for the ES module import path of the VS Code server\n');
 }
 
 main().catch((error) => {

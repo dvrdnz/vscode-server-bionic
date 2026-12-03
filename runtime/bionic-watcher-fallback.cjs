@@ -328,16 +328,85 @@ function createSubscription(nativeWatcher, parent, watcherEntry) {
   return wrapped;
 }
 
+// The VS Code server imports the watcher from an ES module:
+//
+//   import $s from "@parcel/watcher";
+//
+// Node resolves that bare specifier itself and then loads the package by its
+// absolute file name, so Module._load never sees '@parcel/watcher'. A hook
+// that only matches the bare specifier is dead code in the server, and the
+// server logs its own "Inotify limit reached (ENOSPC)" instead of using the
+// polling fallback. The request is therefore matched against the resolved
+// file name as well.
+function isWatcherRequest(request, watcherEntry) {
+  if (request === '@parcel/watcher') return true;
+  if (typeof request !== 'string' || request.length === 0) return false;
+  if (watcherEntry) {
+    try {
+      if (path.resolve(request) === path.resolve(watcherEntry)) return true;
+    } catch {}
+  }
+  return /@parcel[\\/]watcher/.test(request);
+}
+
+// The ES module importer keeps the module.exports object of the CommonJS
+// package. A hook that returns a different object is ignored by that
+// importer, so the exports object itself has to be patched in place. The
+// native functions are captured first: the wrapper must call the native
+// subscribe and not the patched exports.
+function patchWatcherExports(exports, parent, watcherEntry) {
+  if (!exports || exports[PATCH_MARK]) return false;
+  const nativeSubscribe = exports.subscribe;
+  const nativeUnsubscribe = exports.unsubscribe;
+  if (typeof nativeSubscribe !== 'function') return false;
+  const nativeWatcher = { subscribe: nativeSubscribe, unsubscribe: nativeUnsubscribe };
+  const wrapped = createSubscription(nativeWatcher, parent, watcherEntry);
+  Object.defineProperty(exports, 'subscribe', {
+    configurable: true, enumerable: true, writable: true, value: wrapped.subscribe
+  });
+  if (typeof nativeUnsubscribe === 'function') {
+    Object.defineProperty(exports, 'unsubscribe', {
+      configurable: true, enumerable: true, writable: true, value: wrapped.unsubscribe
+    });
+  }
+  Object.defineProperty(exports, PATCH_MARK, { value: true });
+  return true;
+}
+
 const patchedLoad = function bionicWatcherModuleLoad(request, parent, isMain) {
+  const loaded = Reflect.apply(originalLoad, this, [request, parent, isMain]);
+  if (!loaded || loaded[PATCH_MARK]) return loaded;
   let watcherEntry;
   if (request === '@parcel/watcher') {
     try { watcherEntry = Module._resolveFilename(request, parent, isMain); } catch {}
   }
-  const loaded = Reflect.apply(originalLoad, this, [request, parent, isMain]);
-  if (request !== '@parcel/watcher' || !loaded || loaded[PATCH_MARK]) return loaded;
-  const wrapped = createSubscription(loaded, parent, watcherEntry);
-  Object.defineProperty(wrapped, PATCH_MARK, { value: true });
-  return wrapped;
+  if (!isWatcherRequest(request, watcherEntry)) return loaded;
+  patchWatcherExports(loaded, parent, watcherEntry || (typeof request === 'string' ? request : undefined));
+  return loaded;
 };
 Object.defineProperty(patchedLoad, PATCH_MARK, { value: true });
 Module._load = patchedLoad;
+
+// The hook above only runs when the module goes through Module._load. The
+// watcher child process of the server is spawned before any import of the
+// watcher can be observed, so the package is patched directly as well when
+// the server root is known. VSCODE_AGENT_FOLDER points at
+// <server-root>/.vscode-server, so the package lives in
+// <server-root>/node_modules/@parcel/watcher.
+function patchWatcherFromServerRoot() {
+  const agentFolder = process.env.VSCODE_AGENT_FOLDER;
+  if (!agentFolder) return false;
+  const root = path.dirname(agentFolder);
+  const entry = path.join(root, 'node_modules', '@parcel', 'watcher');
+  let loaded;
+  try {
+    loaded = originalLoad.call(Module, entry, null, false);
+  } catch (error) {
+    return false;
+  }
+  return patchWatcherExports(loaded, null, entry);
+}
+
+const serverRootPatched = patchWatcherFromServerRoot();
+process.stderr.write('[Bionic] watcher fallback shim active: loader-hook=on server-root-preload=' +
+  (serverRootPatched ? 'patched' : 'skipped') + '\n');

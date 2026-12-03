@@ -81,8 +81,8 @@
     {
       "name": "bionic-watcher-fallback",
       "artifact": "runtime/bionic-watcher-fallback.cjs",
-      "sha256": "57158375749b0f41b86ee1a255a9e7a17abd5905e65967fc1e43cf1703f29f2e",
-      "status": "source-tested; large-workspace device validation pending"
+      "sha256": "823a4d485ddcb3077c87e794381388d9e5caedb43db74d739d10ed1c7b5aca7e",
+      "status": "source-tested; ESM import path of the VS Code server covered by a regression test; device validation pending"
     }
   ]
 }
