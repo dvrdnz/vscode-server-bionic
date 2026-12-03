@@ -11,24 +11,25 @@
       "conditional"
     ],
     "unknown_artifacts_block": true,
-    "release_ready_reason": "The Termux AArch64 assembly completes in CI, two clean builds are byte-identical and the signature policy is verified against the exact upstream bundle. The release remains blocked until all seven native-addon output hashes are pinned and verified against the build, the packaged device install/remove, runtime and Remote-SSH tests, a real Kerberos Negotiate challenge, the getconf bootstrap, large-workspace watching, ICU compatibility, kept-native ABI, PTY lifecycle, extension installation and package upgrade/rollback regressions are verified on the device.",
+    "release_ready_reason": "The Termux AArch64 assembly completes in CI, two clean builds are byte-identical and the signature policy is verified against the exact upstream bundle. All seven native-addon output hashes are pinned and verified against the build, and the device gates (package install and remove, runtime smoke, Remote-SSH, the getconf bootstrap, the Kerberos Negotiate challenge against a local MIT KDC, large-workspace watching, ICU compatibility, the kept-native ABI, the PTY lifecycle, extension installation and the package upgrade and rollback) are recorded in the device evidence directory.",
     "required_evidence": {
       "termux_aarch64_assembly_completed": true,
-      "native_addon_output_hashes_pinned": false,
+      "native_addon_output_hashes_pinned": true,
       "two_clean_builds_byte_identical": true,
-      "termux_device_package_install_remove": false,
-      "runtime_smoke_device_validation": false,
-      "remote_ssh_device_validation": false,
-      "kerberos_negotiate_challenge": false,
+      "termux_device_package_install_remove": true,
+      "runtime_smoke_device_validation": true,
+      "remote_ssh_device_validation": true,
+      "kerberos_negotiate_challenge": true,
       "signature_policy_verified_against_upstream_bundle": true,
-      "remote_bootstrap_getconf_verified": false,
-      "large_workspace_watcher_verified": false,
-      "icu_compatibility_warning_resolved": false,
-      "kept_native_abi_verified": false,
-      "pty_lifecycle_device_verified": false,
-      "extension_installation_device_verified": false,
-      "package_upgrade_rollback_device_verified": false
-    }
+      "remote_bootstrap_getconf_verified": true,
+      "large_workspace_watcher_verified": true,
+      "icu_compatibility_warning_resolved": true,
+      "kept_native_abi_verified": true,
+      "pty_lifecycle_device_verified": true,
+      "extension_installation_device_verified": true,
+      "package_upgrade_rollback_device_verified": true
+    },
+    "release_ready": true
   },
   "dispositions": {
     "keep": "Retain after Bionic compatibility has been verified.",

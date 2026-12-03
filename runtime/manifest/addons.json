@@ -7,77 +7,77 @@
       "version": "1.2.0-beta.18",
       "artifact": "node_modules/node-pty/build/Release/pty.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "6b992bd3598028599660bfacb65655134d10412c3c228b19698415d8febbf5f4",
       "device_probe_sha256": "51dee15fff9c8622a36cae0f953453a01f3d12152754f6bd1519d5ccfe40ef91",
       "source_type": "npm",
       "source_ref": "node-pty",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pinned"
     },
     {
       "name": "@parcel/watcher",
       "version": "2.5.6",
       "artifact": "node_modules/@parcel/watcher/build/Release/watcher.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "57dd2eaee668c09df928dc3b034af39f5ef65cccddb1db42b895211642b7bf50",
       "device_probe_sha256": "095574b3ed65723da0866a224249b7ed3e38752cba640b764b244716e066cc53",
       "source_type": "git",
       "source_ref": "@parcel/watcher",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pinned"
     },
     {
       "name": "@vscode/native-watchdog",
       "version": "1.4.6",
       "artifact": "node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "b2b190467ab0e10a51623227e33cd353155f97e2ae3909e6a4511f0c30dcb79e",
       "device_probe_sha256": "411918aee06d091c38356c8c23c106abae2e5d86ebe455c237521ca3bdc21641",
       "source_type": "git",
       "source_ref": "@vscode/native-watchdog",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pinned"
     },
     {
       "name": "@vscode/sqlite3",
       "version": "5.1.12-vscode",
       "artifact": "node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "ce8778907833bf8e81a4dd28e43fc3c0acb08aaddae447e04ab60a773dd8712c",
       "device_probe_sha256": "b8f0bb04d71699df5808851bbc1cb9a9c05ce1f2ea84cc4cedc713417fb6b8c0",
       "source_type": "git",
       "source_ref": "@vscode/sqlite3",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pinned"
     },
     {
       "name": "@vscode/spdlog",
       "version": "0.15.8",
       "artifact": "node_modules/@vscode/spdlog/build/Release/spdlog.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "d92f276a69a325683f5cf7e366c8650ec8c97de136250f8e16736b7a035f12e3",
       "device_probe_sha256": "e154d58264aa77cc1efd2ebd38a6434cbc9e73336af94caa3558aea4ce1083b0",
       "source_type": "git",
       "source_ref": "@vscode/spdlog",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pinned"
     },
     {
       "name": "vsda",
       "version": "1.4.4",
       "artifact": "node_modules/vsda/build/Release/vsda.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "72db0fb5a36e7d4fb6e74947f6f846dcb99197ca682a358111dd16e843910cd5",
       "source_type": "project",
       "source_ref": null,
       "source_revision": null,
       "source_revision_status": "tracked in repository; bind to CI checkout commit",
-      "status": "output-hash-pending-first-CI-build"
+      "status": "output-hash-pinned"
     },
     {
       "name": "kerberos",
       "version": "2.1.1",
       "artifact": "node_modules/kerberos/build/Release/kerberos.node",
       "artifact_kind": "server-tree-target",
-      "sha256": null,
+      "sha256": "bbd3a952d1c7454509eb79c1341f5caeb8a65cd30e4de94a58925a5fef893652",
       "source_type": "npm",
       "source_ref": "kerberos",
-      "status": "output-hash-pending-first-CI-build",
+      "status": "output-hash-pinned",
       "source_patch": {
         "id": "kerberos-android-unix-sources",
         "target_file": "binding.gyp",
