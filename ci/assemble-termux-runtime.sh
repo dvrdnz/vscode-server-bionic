@@ -606,8 +606,13 @@ if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=~bootstrap; fi
 # rollback test package is therefore produced by the same packaging
 # invocation. The second version sorts above the candidate and below the
 # release version, so the device can perform a real upgrade and a rollback.
-UPGRADE_TEST_VERSION=
-if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then UPGRADE_TEST_VERSION="${SERVER_VERSION}-1~bootstrap2"; fi
+# The upgrade and rollback test package is produced in both build modes:
+# the pipeline contract compares it between the two independent builds and
+# ships it next to the candidate. In a bootstrap build it sorts above the
+# bootstrap candidate and below the release version; in a release build it
+# sorts below the release candidate, so the device installs it first and
+# then upgrades to the release package.
+UPGRADE_TEST_VERSION="${SERVER_VERSION}-1~bootstrap2"
 ADDON_HASH_MODE="$ADDON_HASH_MODE" \
 PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1${BOOTSTRAP_SUFFIX}}" \
 UPGRADE_TEST_VERSION="$UPGRADE_TEST_VERSION" \
