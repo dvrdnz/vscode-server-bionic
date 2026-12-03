@@ -186,6 +186,15 @@ for package in nodejs-lts libicu npm krb5 rust-std-aarch64-linux-android getconf
   grep -Fq "require_termux_published $package " "$ASSEMBLY" || \
     failed "the assembly script does not check the published version of $package"
 done
+# The pinned version must also be requested at the installation. Without the
+# version constraint apt installs the repository candidate, and the toolchain
+# version check then fails on a version the lock never pinned.
+for pair in 'nodejs-lts:preflight_node' 'libicu:preflight_icu' 'npm:preflight_npm' 'krb5:preflight_krb5'; do
+  package="${pair%%:*}"
+  variable="${pair##*:}"
+  grep -Fq "\"$package=\$$variable\"" "$ASSEMBLY" || \
+    failed "the assembly script does not request the pinned version of $package"
+done
 # The preflight must not demand the repository candidate again: the pinned
 # runtime is the one the device evidence was collected with.
 if grep -Fq 'require_termux_candidate' "$ASSEMBLY"; then

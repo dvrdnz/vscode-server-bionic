@@ -128,7 +128,10 @@ require_termux_published npm "$preflight_npm"
 require_termux_published krb5 "$preflight_krb5"
 require_termux_published rust-std-aarch64-linux-android "$RUST_STD_ANDROID_VERSION"
 require_termux_published getconf "$GETCONF_VERSION"
-apt-get install -y nodejs-lts libicu npm clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk krb5 "getconf=$GETCONF_VERSION" libc++
+# Every pinned Termux package is requested at its pinned version. Without
+# the version constraint apt installs the repository candidate, which drifts
+# away from the toolchain lock and fails the version check below.
+apt-get install -y "nodejs-lts=$preflight_node" "libicu=$preflight_icu" "npm=$preflight_npm" clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk "krb5=$preflight_krb5" "getconf=$GETCONF_VERSION" libc++
 need python3
 SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
 import json,sys

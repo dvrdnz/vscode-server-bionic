@@ -87,7 +87,11 @@ The assembly stages are:
    pin and the verified payload untouched. The check reads `apt-cache madison`,
    whose output pads the package name and the version to a fixed width and
    right-aligns both fields; the version is therefore read by splitting on the
-   pipe and trimming the field, never by a fixed field index.
+   pipe and trimming the field, never by a fixed field index. Every pinned
+   package is then requested at its pinned version, because `apt-get install`
+   without a version constraint installs the repository candidate. The version
+   check after the installation compares the installed package version with
+   the toolchain lock and fails closed on a mismatch.
 
 The build does not use the Termux `pkg` wrapper. That wrapper replaces the apt
 source with a randomly chosen mirror before it updates the index and again

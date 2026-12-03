@@ -68,7 +68,7 @@ pkg_update_line="$(grep -nF 'apt-get update' "$ASSEMBLY" | head -n1 | cut -d: -f
 [[ -n "$guard_line" && -n "$pkg_update_line" && "$guard_line" -lt "$pkg_update_line" ]] || {
   echo 'ERROR: container guard must run before the package index update' >&2; exit 1;
 }
-pkg_install_line="$(grep -nF 'apt-get install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+pkg_install_line="$(grep -nF 'apt-get install -y "nodejs-lts=$preflight_node"' "$ASSEMBLY" | cut -d: -f1)"
 python_need_line="$(grep -nF 'need python3' "$ASSEMBLY" | cut -d: -f1)"
 first_python_lock_read_line="$(grep -nF '="$(get_toolchain ' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
 lock_parser_line="$(grep -nF 'source "$ROOT/ci/toolchain-lock.sh"' "$ASSEMBLY" | cut -d: -f1)"
@@ -432,6 +432,21 @@ grep -Fq 'apt-get update' "$ASSEMBLY" || {
 grep -Fq 'apt-get install -y' "$ASSEMBLY" || {
   echo 'ERROR: the build does not install the build dependencies from the pinned repository' >&2; exit 1;
 }
+# Every pinned Termux package has to be requested at its pinned version.
+# Without the version constraint apt installs the repository candidate, and the
+# toolchain version check then fails on a version the lock never pinned.
+grep -Fq '"nodejs-lts=$preflight_node"' "$ASSEMBLY" || {
+  echo 'ERROR: the pinned nodejs-lts version is not requested at the installation' >&2; exit 1;
+}
+grep -Fq '"libicu=$preflight_icu"' "$ASSEMBLY" || {
+  echo 'ERROR: the pinned libicu version is not requested at the installation' >&2; exit 1;
+}
+grep -Fq '"npm=$preflight_npm"' "$ASSEMBLY" || {
+  echo 'ERROR: the pinned npm version is not requested at the installation' >&2; exit 1;
+}
+grep -Fq '"krb5=$preflight_krb5"' "$ASSEMBLY" || {
+  echo 'ERROR: the pinned krb5 version is not requested at the installation' >&2; exit 1;
+}
 if grep -Eq '^[[:space:]]*pkg[[:space:]]+(update|install)' "$ASSEMBLY"; then
   echo 'ERROR: the build uses the Termux package wrapper, which replaces the repository with a random mirror' >&2; exit 1
 fi
@@ -470,7 +485,7 @@ while IFS= read -r tracked_path; do
 done < <(git ls-files)
 preflight_line="$(grep -nF 'require_termux_published nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
 pkg_update_line="$(grep -nF 'apt-get update' "$ASSEMBLY" | head -n1 | cut -d: -f1)"
-pkg_install_line="$(grep -nF 'apt-get install -y nodejs-lts' "$ASSEMBLY" | cut -d: -f1)"
+pkg_install_line="$(grep -nF 'apt-get install -y "nodejs-lts=$preflight_node"' "$ASSEMBLY" | cut -d: -f1)"
 [[ -n "$preflight_line" && -n "$pkg_update_line" && -n "$pkg_install_line" ]] &&
   [[ "$pkg_update_line" -lt "$preflight_line" && "$preflight_line" -lt "$pkg_install_line" ]] || {
   echo 'ERROR: the package pin preflight must run after the index update and before the installation' >&2; exit 1;
