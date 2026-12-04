@@ -10,7 +10,7 @@ This document records verified compatibility, not intended compatibility.
 | VS Code Server | 1.148.0 |
 | Server commit | `661626d0e72f97806550790a98fb87116c9db825` |
 | Release package | `vscode-server-bionic_1.148.0-1_aarch64.deb`, built by CI run 47185488374, installed, upgraded, rolled back and removed on the device |
-| Remote-SSH | Connection and remote terminal verified on the device against the release package |
+| Remote-SSH | Connection, remote terminal and extension host verified on the device against the release package |
 | Native addons | Seven upstream Bionic addons built, pinned by output hash, loaded and tested on the device (`ADDON_SMOKE_OK`), and byte-identical to the pinned values in `runtime/manifest/addons.json` |
 | Remote-SSH bootstrap utility | Termux `getconf` 0.6-1 declared as a package dependency; the install-time check requires `LONG_BIT=64` and the device reported 64 |
 | Extension signatures | Not required by the Bionic server profile; the compiled `downloadExtension()` method forces the verification flag false before the downloader call and rejection branch, then the `vsce-sign` package is removed. The client-side UI default is not changed |
@@ -36,6 +36,20 @@ VS Code Server commit. The full CI package build completed in run 47185488374.
   prerequisites`. The VS Code server itself is unaffected: the client finds
   the existing installation and the session works. Only the client-side exec
   server path is unavailable.
+- The Remote-SSH client locates the packaged server under
+  `<serverInstallPath>/.vscode-server/bin/<commit>`. When the package is
+  removed, that directory is gone as well, the client falls back to
+  installing the official glibc server and the connection retries
+  indefinitely. The package therefore has to stay installed for the remote
+  session to work.
+- The GitHub Copilot extension cannot be loaded on the Bionic server. The
+  extension host aborts the load of the extension bundle with `SyntaxError:
+  Invalid or unexpected token`; in a plain node process with a stubbed
+  `vscode` module the bundle fails with a `TypeError` while its top-level
+  code is evaluated. A differential test on the device produced the same
+  failure with and without the Bionic loader hook, so the loader hook is not
+  the cause. Only that extension is affected; the server and the other
+  extensions load and run.
 - File watching can hit inotify `ENOSPC` when opening a very large home
   workspace. The packaged source-level fallback to recursive Node `fs` polling
   handles the native ENOSPC without allocating more inotify watches. The
@@ -47,9 +61,13 @@ VS Code Server commit. The full CI package build completed in run 47185488374.
   package and reads its client configuration from `$PREFIX/etc/krb5.conf`,
   because `/etc/krb5.conf` does not exist on Android.
 - Extension **installation** is verified on the device (unsigned VSIX
-  `bionic-smoke`, installed and listed). Extension **execution** has not been
-  verified. Signature/certificate verification is intentionally not required by
-  the Bionic profile.
+  `bionic-smoke`, installed and listed), and extension **execution** is
+  verified as well: with the release package installed, the extension host
+  activated the test extension on `onStartupFinished` without an error, and
+  the extension wrote its marker file
+  (`44-v9-extension-execution.log`, recorded on 2026-12-04).
+  Signature/certificate verification is intentionally not required by the
+  Bionic profile.
 - Debugging and language-server workflows have not been verified.
 - Restart persistence and long-duration stability have not been verified.
 - `dpkg` removes directories only when they are empty. A file that the server

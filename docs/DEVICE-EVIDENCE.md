@@ -120,7 +120,10 @@ procedure:
 
 The client only runs the upstream `bin/helpers/check-requirements.sh` while it
 installs a server. Because the package ships the server tree, the client finds
-the installation and skips that glibc check.
+the installation and skips that glibc check. The server tree is therefore a
+precondition of a working Remote-SSH session: when the package is removed, the
+client no longer finds an installation, downloads the official glibc server
+and retries the connection until the package is installed again.
 
 ## Gate map
 
@@ -163,6 +166,7 @@ parts use the names in the last block.
 | `40-v3-remote-ssh.log` | **manual**: client log of the Remote-SSH connection |
 | `41-v8-pty-lifecycle.txt` | **manual**: the five terminal steps and their result |
 | `42-v9-extension-install.log` | **manual**: output of the extension installation |
+| `44-v9-extension-execution.log` | **manual**: the extension execution observation (activation log line, marker file, package version) |
 | `43-v5-server-log.txt` | **manual**: the server log file of the device |
 
 ## V1 - package install and removal
@@ -545,6 +549,48 @@ grep -q 'bionic-smoke' "$EVIDENCE/42-v9-extension-install.log" && echo EXTENSION
 
 A signature or publisher-certificate error means the server-side signature
 policy is not in effect and the gate stays false.
+
+### V9b - extension execution (additional observation)
+
+`extension_installation_device_verified` covers the installation. The execution
+of an extension is recorded separately, because the client only activates an
+extension when it is enabled and when the extension host asks for it. This
+observation does not add a gate to the manifest.
+
+The test extension `bionic-smoke` version 1.0.4 (unsigned VSIX, SHA-256
+`033938476bdff03f49460d4e7d5cf6810f5d7619ee0341fe2b269955e4de7bfb`) declares
+`activationEvents: ["onStartupFinished"]`, contributes the command
+`bionic-smoke.run` and writes the marker `BIONIC_SMOKE_EXTENSION_ACTIVATED`
+into `$HOME/bionic-smoke-activated.txt` and into the extension host log before
+it calls any API that needs the main thread.
+
+```sh
+cd "$SERVER"
+"$SERVER/bin/remote-cli/code" --install-extension "$HOME/bionic-smoke-1.0.4.vsix" --force 2>&1 | tee "$EVIDENCE/44-v9-extension-execution.log"
+"$SERVER/bin/remote-cli/code" --list-extensions 2>&1 | tee -a "$EVIDENCE/44-v9-extension-execution.log"
+```
+
+The installation has to run inside the Remote-SSH session, otherwise
+`VSCODE_IPC_HOOK_CLI` is empty and nothing is installed. After the
+installation the window is reloaded with an open folder, so the extension host
+activates the extension on `onStartupFinished`. The observation is complete
+when the extension host log contains
+
+```
+ExtensionService#_doActivateExtension bionic-test.bionic-smoke, startup: false, activationEvent: 'onStartupFinished'
+```
+
+without a following error line, and when the marker file contains
+`BIONIC_SMOKE_EXTENSION_ACTIVATED`.
+
+The observation of 2026-12-04 was made with the release package `1.148.0-1`
+installed and is recorded in `44-v9-extension-execution.log`, SHA-256
+`af04511f264a6fe4d4f60a2f202459e8b5e7c64b8ac6fb7818b3d0d531bb6215`.
+
+A VSIX has to be validated before it is used. A malformed string literal in
+the generated JavaScript is invisible in the build output and makes the
+extension host reject the extension with `Invalid or unexpected token`, which
+the client reports as an activation that never completes.
 
 ## V10 - upgrade and rollback
 
