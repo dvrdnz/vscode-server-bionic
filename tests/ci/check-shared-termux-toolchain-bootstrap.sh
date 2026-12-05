@@ -89,7 +89,7 @@ JSON
 
 cat > "$MOCK_BIN/apt-get" <<'MOCK'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$MOCK_APT_LOG"
+printf 'ARG:%q\n' "$@" >> "$MOCK_APT_LOG"
 exit 0
 MOCK
 cat > "$MOCK_BIN/apt-cache" <<'MOCK'
@@ -203,19 +203,24 @@ chmod +x "$MOCK_BIN"/*
 export MOCK_APT_LOG="$TMP/apt.log" MOCK_CURL_LOG="$TMP/curl.log" \
   MOCK_NODE_DEB_SOURCE="$TMP/nodejs-lts_24.22.3_aarch64.deb" \
   MOCK_RUST_LIBDIR REAL_PYTHON3
+export TMPDIR="$TMP/toolchain-tmp"
 PATH="$MOCK_BIN:$MOCK_PREFIX/bin:/usr/bin:/bin"
 export PATH
 [[ "$(vscode_bionic_runtime_source_get_string "$MOCK_ROOT/runtime/manifest/runtime.json" package_version)" == 24.22.3 ]] || fail 'runtime source package version was not read exactly'
 [[ "$(vscode_bionic_runtime_source_get_string "$MOCK_ROOT/runtime/manifest/runtime.json" package_sha256)" == "$MOCK_NODE_DEB_SHA" ]] || fail 'runtime source package SHA-256 was not read exactly'
+expected_node_deb="$TMPDIR/vscode-bionic-node-package/nodejs-lts_24.22.3_aarch64.deb"
+prepared_node_deb="$(vscode_bionic_prepare_pinned_node_deb \
+  "$MOCK_ROOT" 24.22.3 "$TMPDIR/vscode-bionic-node-package")" || fail 'pinned Node package preparation failed'
+[[ "$prepared_node_deb" == "$expected_node_deb" ]] || fail 'pinned Node package preparation stdout contains non-path output'
 vscode_bionic_bootstrap_termux_toolchain "$MOCK_ROOT" "$MOCK_PREFIX" \
   "$MOCK_ROOT/ci/toolchain.lock.json" 'getconf=0.6-1' >/dev/null || fail 'shared bootstrap failed against mocked Bionic toolchain'
-grep -Fq 'install -y curl' "$MOCK_APT_LOG" || fail 'shared bootstrap did not bootstrap curl before the Node package fetch'
-grep -Fq -- '--allow-downgrades' "$MOCK_APT_LOG" || fail 'shared bootstrap does not allow the immutable historical Node package to be installed'
-grep -Fq 'nodejs-lts_24.22.3_aarch64.deb' "$MOCK_APT_LOG" || fail 'shared bootstrap did not install the local SHA-256-pinned Node .deb'
-if grep -Fq 'nodejs-lts=24.22.3' "$MOCK_APT_LOG"; then fail 'shared bootstrap still requests removed Node 24.22.3 from the rolling APT index'; fi
+grep -Fxq 'ARG:install' "$MOCK_APT_LOG" && grep -Fxq 'ARG:curl' "$MOCK_APT_LOG" || fail 'shared bootstrap did not bootstrap curl before the Node package fetch'
+grep -Fxq 'ARG:--allow-downgrades' "$MOCK_APT_LOG" || fail 'shared bootstrap does not allow the immutable historical Node package to be installed'
+grep -Fxq "ARG:$expected_node_deb" "$MOCK_APT_LOG" || fail 'shared bootstrap did not pass the exact local Node .deb path as an APT argument'
+if grep -Fxq 'ARG:nodejs-lts=24.22.3' "$MOCK_APT_LOG"; then fail 'shared bootstrap still requests removed Node 24.22.3 from the rolling APT index'; fi
 grep -Fq 'https://termux.librehat.com/apt/termux-main/pool/main/n/nodejs-lts/nodejs-lts_24.22.3_aarch64.deb' "$MOCK_CURL_LOG" || fail 'shared bootstrap did not use the verified Node package mirror'
-grep -Fq 'rust-std-aarch64-linux-android=1.100.1' "$MOCK_APT_LOG" || fail 'shared bootstrap did not install the pinned Rust Android std package'
-grep -Fq 'getconf=0.6-1' "$MOCK_APT_LOG" || fail 'assembly-specific getconf pin was not forwarded to the common install transaction'
+grep -Fxq 'ARG:rust-std-aarch64-linux-android=1.100.1' "$MOCK_APT_LOG" || fail 'shared bootstrap did not install the pinned Rust Android std package'
+grep -Fxq 'ARG:getconf=0.6-1' "$MOCK_APT_LOG" || fail 'assembly-specific getconf pin was not forwarded to the common install transaction'
 
 # A package with the wrong digest or metadata must be rejected before APT
 # installs it, even when the mirror responds successfully.

@@ -117,10 +117,11 @@ vscode_bionic_prepare_pinned_node_deb() {
   node_deb="$work_dir/${package}_${package_version}_${package_arch}.deb"
   mkdir -p "$work_dir"
   rm -f "$node_deb"
-  printf '\n==== Download the SHA-256-pinned Node package from the configured mirror ====\n'
+  # The caller captures stdout as the package path; keep diagnostics on stderr.
+  printf '\n==== Download the SHA-256-pinned Node package from the configured mirror ====\n' >&2
   curl --fail --location --retry 3 --retry-all-errors \
     "$mirror/$package_file" --output "$node_deb"
-  printf '%s  %s\n' "$package_sha" "$node_deb" | sha256sum -c - || {
+  printf '%s  %s\n' "$package_sha" "$node_deb" | sha256sum -c - >&2 || {
     printf 'ERROR: downloaded Node package SHA-256 mismatch: %s\n' "$node_deb" >&2
     return 1
   }
