@@ -173,7 +173,14 @@ python3 - "$ROOT/runtime/manifest/runtime.json" > "$WORK/runtime-packages.tsv" <
 import json,sys
 m=json.load(open(sys.argv[1]))
 r=m['runtime']['source']
-print('\t'.join(['nodejs-lts',r['repository'],r['package_file'],r['package_version'],r['package_architecture'],r['package_sha256']]))
+# The pinned Node package version is no longer published in the canonical
+# Termux repository. The verification download therefore has to use the
+# pinned snapshot mirror, the same source the shared toolchain bootstrap
+# installs the package from.
+mirror=r.get('download_mirror')
+if not isinstance(mirror,str) or not mirror.startswith('https://') or '..' in mirror:
+    raise SystemExit('runtime manifest contains an invalid Node package mirror URL')
+print('\t'.join(['nodejs-lts',mirror,r['package_file'],r['package_version'],r['package_architecture'],r['package_sha256']]))
 for d in m['runtime_package_inputs']:
     print('\t'.join([d['package'],d['repository'],d['package_file'],d['version'],d['architecture'],d['package_sha256']]))
 PY

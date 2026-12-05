@@ -32,6 +32,16 @@ grep -Fq 'vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"' "$ASSEMBLY
 grep -Fq 'source "$ROOT/ci/source-provenance.sh"' "$ASSEMBLY" || {
   echo 'ERROR: assembly does not use the verified source-provenance resolver' >&2; exit 1;
 }
+# The pinned Node package version is no longer published in the canonical
+# Termux repository. The assembly has to verify the package at the pinned
+# snapshot mirror, the same source the shared toolchain bootstrap installs it
+# from, and must not silently fall back to the canonical repository.
+grep -Fq "['nodejs-lts',mirror" "$ASSEMBLY" || {
+  echo 'ERROR: the assembly does not verify the pinned Node package at the pinned download mirror' >&2; exit 1;
+}
+if grep -Fq "['nodejs-lts',r['repository']" "$ASSEMBLY"; then
+  echo 'ERROR: the assembly still verifies the pinned Node package in the canonical Termux repository' >&2; exit 1;
+fi
 grep -Fq 'SOURCE_COMMIT="$(vscode_bionic_resolve_source_commit "$ROOT")"' "$ASSEMBLY" || {
   echo 'ERROR: assembly does not resolve source identity before building' >&2; exit 1;
 }
