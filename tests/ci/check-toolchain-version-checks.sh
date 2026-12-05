@@ -19,6 +19,8 @@ set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 ASSEMBLY="$ROOT/ci/assemble-termux-runtime.sh"
+BUILDER="$ROOT/ci/build-termux-native-addons.sh"
+BOOTSTRAP="$ROOT/ci/termux-toolchain-bootstrap.sh"
 LOCK="$ROOT/ci/toolchain.lock.json"
 LOCK_SH="$ROOT/ci/toolchain-lock.sh"
 TMP="$(mktemp -d)"
@@ -36,18 +38,18 @@ extract_function() {
     $0 == name "() {" { inside = 1 }
     inside { print }
     inside && $0 == "}" { exit }
-  ' "$ASSEMBLY"
+  ' "$BOOTSTRAP"
 }
 
-if [[ -z "$(extract_function tool_banner_version)" ]]; then
-  failed "the assembly script does not define tool_banner_version()"
+if [[ -z "$(extract_function vscode_bionic_tool_banner_version)" ]]; then
+  failed "the shared bootstrap does not define vscode_bionic_tool_banner_version()"
 fi
 if (( failures > 0 )); then exit 1; fi
 
-extract_function tool_banner_version > "$TMP/tool_banner_version.sh"
+extract_function vscode_bionic_tool_banner_version > "$TMP/tool_banner_version.sh"
 
 banner_version() {
-  bash -c 'source "$1"; printf "%s\n" "$2" | tool_banner_version' _ "$TMP/tool_banner_version.sh" "$1"
+  bash -c 'source "$1"; printf "%s\n" "$2" | vscode_bionic_tool_banner_version' _ "$TMP/tool_banner_version.sh" "$1"
 }
 
 check_version() {
@@ -82,15 +84,20 @@ else
   printf 'PASS: the legacy field extraction yields '$legacy_field' instead of the version\n'
 fi
 
-# The assembly script must verify the installed package and the banner.
-grep -Fq 'dpkg-query -W -f='"'"'${Version}'"'"' clang' "$ASSEMBLY" || \
-  failed "the assembly script does not verify the installed clang package version"
-grep -Fq "tool_banner_version" "$ASSEMBLY" || \
-  failed "the assembly script does not parse the clang version banner"
-grep -Fq "clang_banner_version" "$ASSEMBLY" || \
-  failed "the assembly script does not compare the clang banner version"
-grep -Fq 'CLANG_BANNER_VERSION="$(get_toolchain build_tools clang_banner_version)"' "$ASSEMBLY" || \
-  failed "the assembly script does not read the pinned clang banner version"
+# Both build paths must invoke the same implementation for the clang package
+# version, banner, Rust target, and Node artifact checks.
+grep -Fq 'vscode_bionic_bootstrap_termux_toolchain "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TOOLCHAIN_LOCK"' "$ASSEMBLY" || \
+  failed "the assembly script does not invoke the shared toolchain bootstrap"
+grep -Fq 'vscode_bionic_bootstrap_termux_toolchain "$ROOT" "$PREFIX" "$LOCK"' "$BUILDER" || \
+  failed "the standalone builder does not invoke the shared toolchain bootstrap"
+grep -Fq 'dpkg-query -W -f='"'"'${Version}'"'"' clang' "$BOOTSTRAP" || \
+  failed "the shared bootstrap does not verify the installed clang package version"
+grep -Fq 'vscode_bionic_tool_banner_version' "$BOOTSTRAP" || \
+  failed "the shared bootstrap does not parse the clang version banner"
+grep -Fq 'rustc --print target-libdir --target aarch64-linux-android' "$BOOTSTRAP" || \
+  failed "the shared bootstrap does not verify the Rust Android target"
+grep -Fq 'runtime/manifest/runtime.json' "$BOOTSTRAP" || \
+  failed "the shared bootstrap does not verify the pinned Node binary"
 
 # Both versions are pinned in the toolchain lock, and the lock digest matches.
 pinned_clang="$(python3 -c "import json;print(json.load(open('$LOCK'))['build_tools']['clang'])")"

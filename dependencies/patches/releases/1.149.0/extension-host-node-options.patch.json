@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "extension-host-node-options",
+  "target": {
+    "product": "VS Code Server",
+    "version": "1.149.0",
+    "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28"
+  },
+  "target_file": "out/vs/workbench/api/node/extensionHostProcess.js",
+  "operation": "exact_byte_replacement",
+  "base_provenance": "verified_upstream",
+  "expected_source_sha256": "3d83b6af583c9ea155e0ba7d0e6a66c12e04473aad194efddbb0d5fe80e39863",
+  "expected_result_sha256": "676419a23749941ac5e8438dc45b2b323bab6a9c09e952b911eb158cf3fc0fcd",
+  "expected_occurrences": 1,
+  "find": "\"DEBUG\",\"NODE_OPTIONS\",\"VSCODE_NODE_OPTIONS\"",
+  "replace": "\"DEBUG\",\"VSCODE_NODE_OPTIONS\""
+}

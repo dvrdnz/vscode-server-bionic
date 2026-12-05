@@ -91,6 +91,21 @@ class AddonHashVerificationTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("differ from the pinned manifest hashes", result.stderr)
 
+    def test_candidate_mode_accepts_matching_pins(self) -> None:
+        pins = {
+            "first": sha256(self.contents["first"]),
+            "second": sha256(self.contents["second"]),
+        }
+        result = self.run_tool(pins, "candidate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ADDON_HASHES_VERIFIED 2", result.stdout)
+
+    def test_candidate_mode_rejects_pending_hashes(self) -> None:
+        pins = {"first": sha256(self.contents["first"]), "second": None}
+        result = self.run_tool(pins, "candidate")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("candidate build requires every native addon hash to be pinned", result.stderr)
+
     def test_release_mode_rejects_pending_hashes(self) -> None:
         pins = {"first": sha256(self.contents["first"]), "second": None}
         result = self.run_tool(pins, "release")

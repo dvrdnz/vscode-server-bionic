@@ -3,7 +3,8 @@ set -eu
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 export PATH="$PREFIX/bin:$PATH"
 PKGROOT="$PREFIX/lib/vscode-server-bionic"
-COMMIT="@SERVER_COMMIT@"
+DEFAULT_COMMIT="@SERVER_COMMIT@"
+SERVER_COMMITS="@SERVER_COMMITS@"
 command -v getconf >/dev/null 2>&1 || {
   echo "vscode-server-bionic: getconf is required for Remote-SSH bootstrap" >&2
   exit 1
@@ -16,25 +17,34 @@ command -v getconf >/dev/null 2>&1 || {
   echo "vscode-server-bionic: bundled Node runtime missing" >&2
   exit 1
 }
-[ -x "$PKGROOT/.vscode-server/bin/$COMMIT/node" ] || { echo "vscode-server-bionic: Bionic Node launcher missing" >&2; exit 1; }
-[ -f "$PKGROOT/.vscode-server/bin/$COMMIT/out/server-main.js" ] || {
-  echo "vscode-server-bionic: VS Code Server payload missing" >&2
-  exit 1
-}
-NODE="$PKGROOT/.vscode-server/bin/$COMMIT/node"
-NODE_VERSION="$("$NODE" --version)"
-[ "$NODE_VERSION" = "v@NODE_VERSION@" ] || {
-  echo "vscode-server-bionic: unexpected Node version: $NODE_VERSION" >&2
-  exit 1
-}
-NODE_PLATFORM="$("$NODE" -p 'process.platform')"
-[ "$NODE_PLATFORM" = "linux" ] || {
-  echo "vscode-server-bionic: platform shim did not report linux: $NODE_PLATFORM" >&2
-  exit 1
-}
-NODE_AGENT_FOLDER="$("$NODE" -p 'process.env.VSCODE_AGENT_FOLDER')"
-[ "$NODE_AGENT_FOLDER" = "$PKGROOT/.vscode-server" ] || {
-  echo "vscode-server-bionic: server data folder is not isolated: $NODE_AGENT_FOLDER" >&2
+DEFAULT_FOUND=0
+for COMMIT in $SERVER_COMMITS; do
+  [ "$COMMIT" != "$DEFAULT_COMMIT" ] || DEFAULT_FOUND=1
+  SERVERROOT="$PKGROOT/.vscode-server/bin/$COMMIT"
+  [ -x "$SERVERROOT/node" ] || { echo "vscode-server-bionic: Bionic Node launcher missing for $COMMIT" >&2; exit 1; }
+  [ -f "$SERVERROOT/out/server-main.js" ] || {
+    echo "vscode-server-bionic: VS Code Server payload missing for $COMMIT" >&2
+    exit 1
+  }
+  NODE="$SERVERROOT/node"
+  NODE_VERSION="$("$NODE" --version)"
+  [ "$NODE_VERSION" = "v@NODE_VERSION@" ] || {
+    echo "vscode-server-bionic: unexpected Node version for $COMMIT: $NODE_VERSION" >&2
+    exit 1
+  }
+  NODE_PLATFORM="$("$NODE" -p 'process.platform')"
+  [ "$NODE_PLATFORM" = "linux" ] || {
+    echo "vscode-server-bionic: platform shim did not report linux for $COMMIT: $NODE_PLATFORM" >&2
+    exit 1
+  }
+  NODE_AGENT_FOLDER="$("$NODE" -p 'process.env.VSCODE_AGENT_FOLDER')"
+  [ "$NODE_AGENT_FOLDER" = "$PKGROOT/.vscode-server" ] || {
+    echo "vscode-server-bionic: server data folder is not isolated for $COMMIT: $NODE_AGENT_FOLDER" >&2
+    exit 1
+  }
+done
+[ "$DEFAULT_FOUND" -eq 1 ] || {
+  echo "vscode-server-bionic: default server commit is not in the packaged release set" >&2
   exit 1
 }
 mkdir -p "$PREFIX/bin"

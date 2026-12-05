@@ -120,9 +120,9 @@ def main() -> None:
                 elif Path(replacement_path).is_absolute() or ".." in Path(replacement_path).parts:
                     errors.append(f"{path}: unsafe replacement.path")
                 else:
-                    expected_replacement_path = "runtime/bin/node" if path == "node" else "server/" + path
+                    expected_replacement_path = "runtime/bin/node" if path == "node" else "shared-addons/" + path
                     if replacement_path != expected_replacement_path:
-                        errors.append(f"{path}: replacement.path must be relative to PAYLOAD as {expected_replacement_path!r}")
+                        errors.append(f"{path}: replacement.path must be relative to the shared PAYLOAD as {expected_replacement_path!r}")
                 if not isinstance(upstream_sha256, str) or len(upstream_sha256) != 64 or any(c not in "0123456789abcdef" for c in upstream_sha256):
                     errors.append(f"{path}: replacement.upstream_sha256 must be lowercase SHA-256")
         if disposition in BLOCKING_DISPOSITIONS:
@@ -154,6 +154,26 @@ def main() -> None:
             pending_hashes.append(item.get("name", f"addon[{i}]"))
     if release_ready and pending_hashes:
         fail("release_ready cannot be true while addon output hashes are pending: " + ", ".join(pending_hashes))
+
+    release_149 = ROOT / "runtime/manifest/releases/1.149.0/native-artifacts.json"
+    try:
+        release_149_data = json.loads(release_149.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        fail(f"cannot read 1.149.0 policy: {exc}")
+    if release_149_data.get("upstream") != {
+        "version": "1.149.0",
+        "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+    }:
+        fail("unexpected 1.149.0 upstream identity")
+    release_149_replacements = [
+        item for item in release_149_data.get("artifacts", [])
+        if item.get("disposition") == "replace"
+    ]
+    for item in release_149_replacements:
+        path = item["path"]
+        expected = "runtime/bin/node" if path == "node" else "shared-addons/" + path
+        if item.get("replacement", {}).get("path") != expected:
+            fail(f"1.149.0 {path}: replacement.path must be {expected!r}")
 
     print(f"PASS: {len(artifacts)} artifact entries validated")
     print(f"PASS: {len(seen)} unique paths")

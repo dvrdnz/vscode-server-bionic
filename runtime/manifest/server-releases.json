@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "profile": "termux-bionic-aarch64",
+  "default_release": "1.148.0",
+  "releases": [
+    {
+      "version": "1.148.0",
+      "commit": "661626d0e72f97806550790a98fb87116c9db825",
+      "archive_sha256": "489b4132a10cf3f2e4ecd5570f0a010b7117bcd9281147a368010b6bb0aa19d7",
+      "node_target": "24.22.3",
+      "manifest_status": "complete",
+      "manifests": {
+        "patches": "runtime/manifest/patches.json",
+        "native_artifacts": "runtime/manifest/native-artifacts.json",
+        "extension_exclusions": "runtime/manifest/bionic-extension-exclusions.json"
+      },
+      "archive_sha256_status": "verified"
+    },
+    {
+      "version": "1.149.0",
+      "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "archive_sha256": "49d19a5ba3fccfa1803e9da7d7852f7cb8db6c5dd0ca7fbfcd5ac862bd6f8de6",
+      "node_target": "24.22.3",
+      "manifest_status": "complete",
+      "manifests": {
+        "patches": "runtime/manifest/releases/1.149.0/patches.json",
+        "native_artifacts": "runtime/manifest/releases/1.149.0/native-artifacts.json",
+        "extension_exclusions": "runtime/manifest/releases/1.149.0/bionic-extension-exclusions.json"
+      },
+      "archive_sha256_status": "verified",
+      "source_evidence": "runtime/manifest/releases/1.149.0/upstream-evidence.json"
+    }
+  ]
+}

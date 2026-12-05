@@ -68,7 +68,7 @@
       "disposition": "replace",
       "consumer": "VSDA Node addon",
       "replacement": {
-        "path": "server/node_modules/vsda/build/Release/vsda.node",
+        "path": "shared-addons/node_modules/vsda/build/Release/vsda.node",
         "upstream_sha256": "3d96eb6f90b6ef9c954620daf74015e62f621ca6fa3cdec4135ac6b09ece5521"
       },
       "evidence": "Assembly builds the Rust VSDA addon and installs its Node addon into the server payload."
@@ -137,7 +137,7 @@
       "disposition": "replace",
       "consumer": "VS Code PTY Host",
       "replacement": {
-        "path": "server/node_modules/node-pty/build/Release/pty.node",
+        "path": "shared-addons/node_modules/node-pty/build/Release/pty.node",
         "upstream_sha256": "bb2775d227f33ff325bc4e4cd68ad5fa883c1967ddd2e84afa9ac5756bee9e7c"
       },
       "evidence": "Assembly builds and installs the pinned node-pty addon."
@@ -151,7 +151,7 @@
       "consumer": "Kerberos proxy authentication",
       "evidence": "The pinned kerberos 2.1.1 source is built for Termux AArch64 in link mode; assembly replaces this upstream GLIBC artifact before replacement verification. Bionic output hash is learned from the build and remains pending in addons.json.",
       "replacement": {
-        "path": "server/node_modules/kerberos/build/Release/kerberos.node",
+        "path": "shared-addons/node_modules/kerberos/build/Release/kerberos.node",
         "upstream_sha256": "c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368"
       }
     },
@@ -172,7 +172,7 @@
       "disposition": "replace",
       "consumer": "VS Code file watcher",
       "replacement": {
-        "path": "server/node_modules/@parcel/watcher/build/Release/watcher.node",
+        "path": "shared-addons/node_modules/@parcel/watcher/build/Release/watcher.node",
         "upstream_sha256": "ad3e0571aedae4c3e29e3d384e3d0d26e23584ddce1881c0656317a9aa81fbdc"
       },
       "evidence": "Assembly builds and installs the pinned Bionic watcher addon."
@@ -213,7 +213,7 @@
       "disposition": "replace",
       "consumer": "VS Code native watchdog",
       "replacement": {
-        "path": "server/node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
+        "path": "shared-addons/node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
         "upstream_sha256": "d12bd7b784fe7f1eb2097dc48269196d3b840483932c1ca5820769b8dc49e04e"
       },
       "evidence": "Assembly builds and installs the pinned Bionic watchdog addon."
@@ -226,7 +226,7 @@
       "disposition": "replace",
       "consumer": "VS Code SQLite",
       "replacement": {
-        "path": "server/node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
+        "path": "shared-addons/node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
         "upstream_sha256": "5e9c1c6cbe7d4a4b0405e98a97dcc879a92c7cd3907ed9b72819c20f0733d54b"
       },
       "evidence": "Assembly builds and installs the pinned Bionic SQLite addon."
@@ -248,7 +248,7 @@
       "disposition": "replace",
       "consumer": "VS Code logging",
       "replacement": {
-        "path": "server/node_modules/@vscode/spdlog/build/Release/spdlog.node",
+        "path": "shared-addons/node_modules/@vscode/spdlog/build/Release/spdlog.node",
         "upstream_sha256": "12bfaec318108ade74b7b3e36c4fecaf47b055fe7c40a03f667c7aa3f6662013"
       },
       "evidence": "Assembly builds and installs the pinned Bionic spdlog addon."

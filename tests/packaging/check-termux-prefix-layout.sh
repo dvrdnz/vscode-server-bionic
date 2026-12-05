@@ -60,3 +60,37 @@ echo 'PASS: Node wrapper selects an existing krb5.conf only and preserves explic
 if ! grep -Fq 'bionic-watcher-fallback.cjs' "$ROOT/packaging/termux/server-node"; then
   echo 'ERROR: package Node wrapper does not enable the Bionic watcher fallback' >&2; exit 1
 fi
+
+# The package launcher must select either included commit tree and reject
+# commits that are not part of this package.
+LAUNCHER_PREFIX="$TMP/launcher-prefix"
+LAUNCHER_ROOT="$LAUNCHER_PREFIX/lib/vscode-server-bionic"
+COMMIT_148='661626d0e72f97806550790a98fb87116c9db825'
+COMMIT_149='fd90a6deb021003d28f232fd2199a70348aa3d28'
+mkdir -p "$LAUNCHER_ROOT/.vscode-server/bin/$COMMIT_148/out" \
+  "$LAUNCHER_ROOT/.vscode-server/bin/$COMMIT_149/out" "$LAUNCHER_PREFIX/bin"
+for commit in "$COMMIT_148" "$COMMIT_149"; do
+  cat > "$LAUNCHER_ROOT/.vscode-server/bin/$commit/node" <<'NODE'
+#!/bin/sh
+printf 'SERVER_MAIN=%s\n' "$1"
+shift
+printf 'SERVER_ARG=%s\n' "$1"
+NODE
+  chmod 0755 "$LAUNCHER_ROOT/.vscode-server/bin/$commit/node"
+  printf '/* %s */\n' "$commit" > "$LAUNCHER_ROOT/.vscode-server/bin/$commit/out/server-main.js"
+done
+sed -e "s/@SERVER_COMMIT@/$COMMIT_148/g" \
+    -e "s/@SERVER_COMMITS@/$COMMIT_148 $COMMIT_149/g" \
+    "$ROOT/packaging/termux/code-server-bionic" > "$LAUNCHER_PREFIX/bin/code-server-bionic"
+chmod 0755 "$LAUNCHER_PREFIX/bin/code-server-bionic"
+DEFAULT_LAUNCH="$(PREFIX="$LAUNCHER_PREFIX" /bin/sh "$LAUNCHER_PREFIX/bin/code-server-bionic" default-arg)"
+grep -Fq "$COMMIT_148/out/server-main.js" <<<"$DEFAULT_LAUNCH"
+grep -Fq 'SERVER_ARG=default-arg' <<<"$DEFAULT_LAUNCH"
+OVERRIDE_LAUNCH="$(VSCODE_SERVER_COMMIT="$COMMIT_149" PREFIX="$LAUNCHER_PREFIX" /bin/sh "$LAUNCHER_PREFIX/bin/code-server-bionic" override-arg)"
+grep -Fq "$COMMIT_149/out/server-main.js" <<<"$OVERRIDE_LAUNCH"
+grep -Fq 'SERVER_ARG=override-arg' <<<"$OVERRIDE_LAUNCH"
+if VSCODE_SERVER_COMMIT=not-packaged PREFIX="$LAUNCHER_PREFIX" /bin/sh "$LAUNCHER_PREFIX/bin/code-server-bionic" >"$TMP/unsupported-commit.out" 2>&1; then
+  echo 'ERROR: launcher accepted a commit not included in the package' >&2; exit 1
+fi
+grep -Fq 'unsupported VSCODE_SERVER_COMMIT' "$TMP/unsupported-commit.out"
+echo 'PASS: package launcher selects either commit-specific server tree and rejects unsupported commits'

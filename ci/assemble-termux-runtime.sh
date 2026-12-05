@@ -21,7 +21,7 @@ STAGE="${STAGE_ROOT:-$WORK/stage}"
 OUT="${OUT_DIR:-${WORK%/*}/vscode-bionic-out}"
 TOOLCHAIN_LOCK="$ROOT/ci/toolchain.lock.json"
 ADDON_HASH_MODE="${ADDON_HASH_MODE:-auto}"
-[[ "$ADDON_HASH_MODE" == auto || "$ADDON_HASH_MODE" == bootstrap || "$ADDON_HASH_MODE" == release ]] || { printf "ERROR: ADDON_HASH_MODE must be auto, bootstrap or release\\n" >&2; exit 1; }
+[[ "$ADDON_HASH_MODE" == auto || "$ADDON_HASH_MODE" == bootstrap || "$ADDON_HASH_MODE" == candidate || "$ADDON_HASH_MODE" == release ]] || { printf "ERROR: ADDON_HASH_MODE must be auto, bootstrap, candidate or release\\n" >&2; exit 1; }
 HOME="${HOME:-${TERMUX_SYSTEM_PREFIX%/usr}/home}"
 export HOME
 
@@ -38,53 +38,11 @@ PY
 }
 
 
-termux_candidate_version() {
-  local package="$1" candidate
-  candidate="$(apt-cache policy "$package" 2>/dev/null | sed -n 's/^[[:space:]]*Candidate: //p' | head -n1)"
-  printf '%s' "$candidate"
-}
-
-termux_published_versions() {
-  # apt-cache madison prints "<package> | <version> | <origin>", but it pads the
-  # package name and the version to a fixed width and right-aligns both fields.
-  # A short package name therefore produces leading whitespace and shifts every
-  # field, so the version is not at a fixed position. Split on the pipe and
-  # trim the field instead of counting fields.
-  apt-cache madison "$1" 2>/dev/null | awk -F'|' '{ version=$2; gsub(/[[:space:]]/, "", version); if (version != "") print version }'
-}
-
-require_termux_published() {
-  local package="$1" version="$2" available candidate published
-  candidate="$(termux_candidate_version "$package")"
-  # The pinned version has to stay published in the pinned repository, but it
-  # does not have to be the repository candidate. The toolchain lock pins the
-  # exact versions the device evidence was collected with, and the packaged
-  # runtime carries its own pinned Node binary instead of the one a device
-  # would install from the repository, so a newer candidate leaves the pin and
-  # the verified payload untouched. A version that the repository no longer
-  # publishes fails closed here, with the published versions named, instead of
-  # failing inside the package manager halfway through the build.
-  available="$(termux_published_versions "$package" | grep -Fx "$version" || true)"
-  if [[ -z "$available" ]]; then
-    published="$(termux_published_versions "$package" | tr '\n' ' ')"
-    fail "pinned Termux package $package=$version is not published in the pinned repository (candidate: ${candidate:-none}; published: ${published:-none}); update the pin in ci/toolchain.lock.json"
-  fi
-}
-
-tool_banner_version() {
-  # Extracts the version from a "<tool> version <x.y.z>" banner. A banner
-  # can carry the build identity in front of the version, for example
-  # "Android (13989888, +pgo, ...) clang version 21.0.0 (...)", so the version
-  # is not at a fixed field position and must not be read by field index.
-  # awk exits after the first match instead of piping into head: a pipe that
-  # closes early would raise SIGPIPE, which fails the build under pipefail.
-  awk '{ if (match($0, /version [0-9][0-9.]*/)) { print substr($0, RSTART + 8, RLENGTH - 8); exit } }'
-}
-
 need realpath
 need sha256sum
 source "$ROOT/ci/build-path-guards.sh"
 source "$ROOT/ci/toolchain-lock.sh"
+source "$ROOT/ci/termux-toolchain-bootstrap.sh"
 vscode_bionic_verify_toolchain_lock "$TOOLCHAIN_LOCK"
 TERMUX_IMAGE_REF="$(vscode_bionic_get_termux_image_ref "$TOOLCHAIN_LOCK")"
 RUST_STD_ANDROID_VERSION="$(vscode_bionic_get_rust_std_version "$TOOLCHAIN_LOCK")"
@@ -93,73 +51,45 @@ GETCONF_VERSION="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packag
 vscode_bionic_require_termux_container "$TERMUX_IMAGE_REF"
 vscode_bionic_guard_paths "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TMPDIR" "$WORK" "$STAGE" "$OUT"
 mkdir -p "$TMPDIR"
-need apt-get
-need apt-cache
-log 'Install Termux build dependencies'
-# The Termux package wrapper replaces the apt source with a randomly chosen
-# mirror before it updates the index and again before it installs, and mirrors
-# can lag behind the canonical repository by days. The pinned package versions
-# are verified against that index, so the build pins the repository itself and
-# never lets the wrapper choose it.
-TERMUX_REPOSITORY="$(vscode_bionic_get_termux_repository "$TOOLCHAIN_LOCK")"
-read -r TERMUX_REPOSITORY_URL TERMUX_REPOSITORY_SUITE TERMUX_REPOSITORY_COMPONENT <<< "$TERMUX_REPOSITORY"
-TERMUX_SOURCES_DIR="$TERMUX_SYSTEM_PREFIX/etc/apt"
-TERMUX_SOURCES_LIST="$TERMUX_SOURCES_DIR/sources.list"
-mkdir -p "$TERMUX_SOURCES_DIR/sources.list.d"
-printf 'deb %s %s %s\n' \
-  "$TERMUX_REPOSITORY_URL" "$TERMUX_REPOSITORY_SUITE" "$TERMUX_REPOSITORY_COMPONENT" > "$TERMUX_SOURCES_LIST"
-rm -f "$TERMUX_SOURCES_DIR/sources.list.d/"*.list
-apt-get update
-
-log 'Verify that every pinned Termux package version is still published'
-# The bootstrap has no Python yet, so the pins are read with the Bash-only
-# lock reader. A pin that the repository no longer publishes fails here with
-# the published versions named, instead of an opaque package-manager error
-# during installation. The pin does not have to be the repository candidate:
-# the toolchain lock pins the exact versions the device evidence was collected
-# with, and the packaged runtime carries its own pinned Node binary.
-preflight_node="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages nodejs-lts)"
-preflight_icu="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages libicu)"
-preflight_npm="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages npm)"
-preflight_krb5="$(vscode_bionic_lock_get_string "$TOOLCHAIN_LOCK" termux_packages krb5)"
-require_termux_published nodejs-lts "$preflight_node"
-require_termux_published libicu "$preflight_icu"
-require_termux_published npm "$preflight_npm"
-require_termux_published krb5 "$preflight_krb5"
-require_termux_published rust-std-aarch64-linux-android "$RUST_STD_ANDROID_VERSION"
-require_termux_published getconf "$GETCONF_VERSION"
-# Every pinned Termux package is requested at its pinned version. Without
-# the version constraint apt installs the repository candidate, which drifts
-# away from the toolchain lock and fails the version check below.
-apt-get install -y "nodejs-lts=$preflight_node" "libicu=$preflight_icu" "npm=$preflight_npm" clang rust "rust-std-aarch64-linux-android=$RUST_STD_ANDROID_VERSION" python cmake make binutils git curl tar gzip dpkg openssl openssl-tool pkg-config xz-utils coreutils findutils grep sed gawk "krb5=$preflight_krb5" "getconf=$GETCONF_VERSION" libc++
+vscode_bionic_bootstrap_termux_toolchain "$ROOT" "$TERMUX_SYSTEM_PREFIX" "$TOOLCHAIN_LOCK" "getconf=$GETCONF_VERSION"
+NODE_VERSION="$VSCODE_BIONIC_NODE_VERSION"
+ICU_VERSION="$VSCODE_BIONIC_ICU_VERSION"
+NPM_BOOTSTRAP_VERSION="$VSCODE_BIONIC_NPM_VERSION"
+KRB5_VERSION="$VSCODE_BIONIC_KRB5_VERSION"
+CLANG_VERSION="$VSCODE_BIONIC_CLANG_VERSION"
+CLANG_BANNER_VERSION="$VSCODE_BIONIC_CLANG_BANNER_VERSION"
+RUST_VERSION="$VSCODE_BIONIC_RUST_VERSION"
+PYTHON_VERSION="$VSCODE_BIONIC_PYTHON_VERSION"
+CMAKE_VERSION="$VSCODE_BIONIC_CMAKE_VERSION"
+MAKE_VERSION="$VSCODE_BIONIC_MAKE_VERSION"
+RUST_STD_ANDROID_VERSION="$VSCODE_BIONIC_RUST_STD_ANDROID_VERSION"
 need python3
-SERVER_COMMIT="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
-import json,sys
-patches=json.load(open(sys.argv[1]))['patches']
-commits={p['target_commit'] for p in patches}
-if len(commits)!=1: raise SystemExit('patch manifest must pin exactly one VS Code commit')
-print(next(iter(commits)))
-PY
-)"
-SERVER_VERSION="$(python3 - "$ROOT/runtime/manifest/patches.json" <<'PY'
-import json,sys
-versions={p['target_version'] for p in json.load(open(sys.argv[1]))['patches']}
-if len(versions)!=1: raise SystemExit('patch manifest must pin exactly one VS Code version')
-print(next(iter(versions)))
-PY
-)"
-SERVER_URL="https://update.code.visualstudio.com/commit:${SERVER_COMMIT}/server-linux-arm64/stable"
-SERVER_ARCHIVE_SHA_EXPECTED="$(get_toolchain server_archive sha256)"
-NODE_VERSION="$(get_toolchain termux_packages nodejs-lts)"
-ICU_VERSION="$(get_toolchain termux_packages libicu)"
-NPM_BOOTSTRAP_VERSION="$(get_toolchain termux_packages npm)"
-KRB5_VERSION="$(get_toolchain termux_packages krb5)"
-CLANG_VERSION="$(get_toolchain build_tools clang)"
-CLANG_BANNER_VERSION="$(get_toolchain build_tools clang_banner_version)"
-RUST_VERSION="$(get_toolchain build_tools rustc)"
-PYTHON_VERSION="$(get_toolchain build_tools python)"
-CMAKE_VERSION="$(get_toolchain build_tools cmake)"
-MAKE_VERSION="$(get_toolchain build_tools make)"
+log 'Validate source manifests'
+python3 "$ROOT/tools/validate_manifests.py"
+
+# Resolve identity and all release-bound manifests from one catalog entry.
+# An explicit SERVER_RELEASE_VERSION selects a non-default complete release;
+# an unset value preserves the catalog's default release.
+SERVER_RELEASE_ARGS=()
+if [[ -n "${SERVER_RELEASE_VERSION:-}" ]]; then
+  SERVER_RELEASE_ARGS=(--version "$SERVER_RELEASE_VERSION")
+fi
+SERVER_RELEASE_METADATA="$(python3 "$ROOT/ci/server_release_catalog.py" \
+  --catalog "$ROOT/runtime/manifest/server-releases.json" \
+  "${SERVER_RELEASE_ARGS[@]}")" || fail 'cannot resolve selected server release'
+SERVER_RELEASES_METADATA="$(python3 "$ROOT/ci/server_release_catalog.py" \
+  --catalog "$ROOT/runtime/manifest/server-releases.json" \
+  --all-complete)" || fail 'cannot resolve complete server release set'
+mapfile -t SERVER_RELEASE_FIELDS < <(printf '%s\n' "$SERVER_RELEASE_METADATA")
+[[ "${#SERVER_RELEASE_FIELDS[@]}" -eq 7 ]] || fail 'selected server release metadata is incomplete'
+SERVER_RELEASE_VERSION="${SERVER_RELEASE_FIELDS[0]}"
+SERVER_VERSION="$SERVER_RELEASE_VERSION"
+SERVER_COMMIT="${SERVER_RELEASE_FIELDS[1]}"
+SERVER_ARCHIVE_SHA_EXPECTED="${SERVER_RELEASE_FIELDS[2]}"
+SERVER_ARCHIVE_SHA_STATUS="${SERVER_RELEASE_FIELDS[3]}"
+PATCHES_MANIFEST="$ROOT/${SERVER_RELEASE_FIELDS[4]}"
+NATIVE_ARTIFACTS_MANIFEST="$ROOT/${SERVER_RELEASE_FIELDS[5]}"
+EXTENSION_EXCLUSIONS_MANIFEST="$ROOT/${SERVER_RELEASE_FIELDS[6]}"
 NPM_CLI_COMMIT="$(get_toolchain npm_cli commit)"
 NPM_CLI_VERSION="$(get_toolchain npm_cli version)"
 NODE_GYP_VERSION="$(get_toolchain npm_cli node_gyp_version)"
@@ -167,50 +97,55 @@ NODE_GYP_VERSION="$(get_toolchain npm_cli node_gyp_version)"
 for c in curl sha256sum dpkg-deb git python3 tar openssl node npm cargo rustc clang clang++ make cmake readelf dpkg-query od awk base64; do need "$c"; done
 [[ "$(dpkg --print-architecture)" == aarch64 ]] || fail "Termux build container architecture must be aarch64"
 
-log 'Validate source manifests'
-python3 "$ROOT/tools/validate_manifests.py"
 if [[ "$ADDON_HASH_MODE" == auto ]]; then
-  ADDON_HASH_MODE="$(python3 - "$ROOT/runtime/manifest/addons.json" <<'PY'
-import json,sys
-addons=json.load(open(sys.argv[1]))["addons"]
-pending=[a.get("sha256") is None for a in addons]
+  ADDON_HASH_MODE="$(python3 - "$ROOT/runtime/manifest/addons.json" "$ROOT" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[2])
+addons = json.loads(pathlib.Path(sys.argv[1]).read_text())["addons"]
+pending = [a.get("sha256") is None for a in addons]
 if not addons:
     raise SystemExit("addon manifest is empty")
+releases = json.loads((root / "runtime/manifest/server-releases.json").read_text())["releases"]
+complete = [r for r in releases if r.get("manifest_status") == "complete"]
+if not complete:
+    raise SystemExit("server release catalog has no complete releases")
+readiness = [json.loads((root / r["manifests"]["native_artifacts"]).read_text()).get("release_ready") for r in complete]
+if any(value not in (True, False) for value in readiness):
+    raise SystemExit("every complete native-artifact manifest must declare boolean release_ready")
 if all(pending):
+    if any(readiness):
+        raise SystemExit("bootstrap mode cannot coexist with a release-ready server manifest")
     print("bootstrap")
 elif not any(pending):
-    print("release")
+    print("release" if all(readiness) else "candidate")
 else:
-    raise SystemExit("mixed addon hash state: either all outputs must be pending for bootstrap or all pinned for release")
+    raise SystemExit("mixed addon hash state: either all outputs must be pending or all pinned")
 PY
   )" || fail "cannot resolve addon hash mode"
 fi
+python3 - "$ROOT/runtime/manifest/addons.json" "$ROOT" "$ADDON_HASH_MODE" <<'PY'
+import json, pathlib, sys
+addons = json.loads(pathlib.Path(sys.argv[1]).read_text())["addons"]
+root = pathlib.Path(sys.argv[2])
+pending = [a["name"] for a in addons if a.get("sha256") is None]
+releases = json.loads((root / "runtime/manifest/server-releases.json").read_text())["releases"]
+complete = [r for r in releases if r.get("manifest_status") == "complete"]
+readiness = [json.loads((root / r["manifests"]["native_artifacts"]).read_text()).get("release_ready") for r in complete]
+mode = sys.argv[3]
+if not complete or any(value not in (True, False) for value in readiness):
+    raise SystemExit("complete server releases must all declare native release_ready booleans")
+if mode == "bootstrap" and (len(pending) != len(addons) or any(readiness)):
+    raise SystemExit("bootstrap mode requires all addon hashes pending and every native release gate closed")
+if mode == "candidate" and (pending or all(readiness)):
+    raise SystemExit("candidate mode requires all addon hashes pinned and at least one native release gate closed")
+if mode == "release" and (pending or not all(readiness)):
+    raise SystemExit("release mode requires all addon hashes pinned and every native release gate open")
+PY
 printf "ADDON_HASH_MODE=%s\n" "$ADDON_HASH_MODE"
 
-log 'Check pinned Termux toolchain'
-[[ "$(node --version)" == "v$NODE_VERSION" ]] || fail "Node must be v$NODE_VERSION, got $(node --version)"
-[[ "$(npm --version)" == "$NPM_BOOTSTRAP_VERSION" ]] || fail "npm bootstrap must be $NPM_BOOTSTRAP_VERSION, got $(npm --version)"
-[[ "$(dpkg-query -W -f='${Version}' nodejs-lts)" == "$NODE_VERSION" ]] || fail 'nodejs-lts package version mismatch'
-[[ "$(dpkg-query -W -f='${Version}' libicu)" == "$ICU_VERSION" ]] || fail 'libicu package version mismatch'
-[[ "$(dpkg-query -W -f='${Version}' krb5)" == "$KRB5_VERSION" ]] || fail 'krb5 package version mismatch'
+log 'Check assembly-specific getconf contract'
 [[ "$(dpkg-query -W -f='${Version}' getconf)" == "$GETCONF_VERSION" ]] || fail 'getconf package version mismatch'
 [[ "$(getconf LONG_BIT)" == 64 ]] || fail 'getconf LONG_BIT must report 64 for the AArch64 target'
-[[ "$(rustc --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "rustc must be $RUST_VERSION"
-[[ "$(cargo --version | awk '{print $2}')" == "$RUST_VERSION" ]] || fail "cargo must be $RUST_VERSION"
-[[ "$(dpkg-query -W -f='${Version}' rust-std-aarch64-linux-android)" == "$RUST_STD_ANDROID_VERSION" ]] || fail "rust-std-aarch64-linux-android must be $RUST_STD_ANDROID_VERSION"
-RUST_ANDROID_LIBDIR="$(rustc --print target-libdir --target aarch64-linux-android)"
-for crate in std core alloc; do
-  compgen -G "$RUST_ANDROID_LIBDIR/lib$crate-*.rlib" >/dev/null || fail "Rust Android target library missing: lib$crate"
-done
-installed_clang="$(dpkg-query -W -f='${Version}' clang)"
-[[ "${installed_clang%%-*}" == "$CLANG_VERSION" ]] || fail "clang package must be $CLANG_VERSION, got $installed_clang"
-clang_banner="$(clang --version | head -n1)"
-clang_banner_version="$(printf '%s\n' "$clang_banner" | tool_banner_version)"
-[[ -n "$clang_banner_version" ]] || fail "cannot read the clang version from the banner: $clang_banner"
-[[ "$clang_banner_version" == "$CLANG_BANNER_VERSION" ]] || fail "clang banner must report $CLANG_BANNER_VERSION, got $clang_banner_version: $clang_banner"
-[[ "$(python3 --version | awk '{print $2}')" == "$PYTHON_VERSION" ]] || fail "Python must be $PYTHON_VERSION"
-[[ "$(cmake --version | awk 'NR==1 {print $3}')" == "$CMAKE_VERSION" ]] || fail "CMake must be $CMAKE_VERSION"
-[[ "$(make --version | awk 'NR==1 {print $3}')" == "$MAKE_VERSION" ]] || fail "GNU Make must be $MAKE_VERSION"
 
 mkdir -p "$OUT"
 if find "$OUT" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
@@ -220,8 +155,18 @@ rm -rf "$WORK" "$STAGE"
 mkdir -p "$WORK/downloads" "$WORK/toolchain" "$WORK/sources" \
   "$STAGE/lib/vscode-server-bionic/runtime/bin" \
   "$STAGE/lib/vscode-server-bionic/runtime/lib" \
-  "$STAGE/lib/vscode-server-bionic/server"
+  "$STAGE/lib/vscode-server-bionic/.vscode-server/bin" \
+  "$STAGE/lib/vscode-server-bionic/shared-addons"
 PAYLOAD="$STAGE/lib/vscode-server-bionic"
+SERVER_ROOTS=()
+SERVER_COMMITS=()
+while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+  [[ -n "$release_version" && -n "$release_commit" ]] || fail 'invalid complete server release catalog row'
+  SERVER_ROOTS+=("$PAYLOAD/.vscode-server/bin/$release_commit")
+  SERVER_COMMITS+=("$release_commit")
+done <<< "$SERVER_RELEASES_METADATA"
+[[ "${#SERVER_ROOTS[@]}" -gt 0 ]] || fail 'complete server release set is empty'
+SERVER_ROOT="$PAYLOAD/.vscode-server/bin/$SERVER_COMMIT"
 
 log 'Download and verify exact Node and ICU .deb inputs'
 python3 - "$ROOT/runtime/manifest/runtime.json" > "$WORK/runtime-packages.tsv" <<'PY'
@@ -250,13 +195,6 @@ NODE="$TERMUX_PREFIX/bin/node"
 [[ -f "$TERMUX_PREFIX/include/node/config.gypi" ]] || fail 'Node headers/config.gypi missing'
 export PATH="$TERMUX_PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$TERMUX_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-EXPECTED_NODE_SHA="$(python3 - "$ROOT/runtime/manifest/runtime.json" <<'PY'
-import json,sys
-print(json.load(open(sys.argv[1]))['runtime']['sha256'])
-PY
-)"
-ACTUAL_NODE_SHA="$(sha256sum "$NODE" | awk '{print $1}')"
-[[ "$ACTUAL_NODE_SHA" == "$EXPECTED_NODE_SHA" ]] || fail "installed Node binary hash mismatch: expected $EXPECTED_NODE_SHA got $ACTUAL_NODE_SHA"
 
 log 'Configure deterministic build environment'
 export TZ=UTC LC_ALL=C.UTF-8 LANG=C.UTF-8 ZERO_AR_DATE=1
@@ -286,14 +224,22 @@ NODE_GYP="$NPM_CLI/node_modules/node-gyp/bin/node-gyp.js"
 [[ "$(node "$NPM11" --version)" == "$NPM_CLI_VERSION" ]] || fail "pinned npm CLI must be $NPM_CLI_VERSION"
 [[ "$(node "$NODE_GYP" --version)" == "v$NODE_GYP_VERSION" ]] || fail "pinned node-gyp must be $NODE_GYP_VERSION"
 
-log 'Download and verify official VS Code Server archive'
-curl --fail --location --retry 3 --retry-all-errors "$SERVER_URL" --output "$WORK/downloads/vscode-server-linux-arm64.tar.gz"
-SERVER_ARCHIVE_SHA_ACTUAL="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64.tar.gz" | awk '{print $1}')"
-if [[ -n "$SERVER_ARCHIVE_SHA_EXPECTED" && "$SERVER_ARCHIVE_SHA_ACTUAL" != "$SERVER_ARCHIVE_SHA_EXPECTED" ]]; then
-  fail "official VS Code Server archive SHA-256 mismatch: expected $SERVER_ARCHIVE_SHA_EXPECTED got $SERVER_ARCHIVE_SHA_ACTUAL"
-fi
-python3 "$ROOT/ci/extract-server.py" "$WORK/downloads/vscode-server-linux-arm64.tar.gz" "$WORK/server-extracted"
-python3 - "$WORK/server-extracted" "$PAYLOAD/server" "$SERVER_COMMIT" "$SERVER_VERSION" <<'PY'
+log 'Download, patch and apply native policies for every complete server release'
+while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+  [[ "$release_archive_status" == verified ]] || fail "$release_version archive digest is not verified"
+  server_root="$PAYLOAD/.vscode-server/bin/$release_commit"
+  archive="$WORK/downloads/vscode-server-linux-arm64-${release_version}.tar.gz"
+  extracted="$WORK/server-extracted-$release_commit"
+  patch_staging="$WORK/patched-server-files-$release_commit"
+  [[ ! -e "$server_root" && ! -L "$server_root" ]] || fail "server destination already exists: $server_root"
+
+  log "Download and verify official VS Code Server $release_version archive"
+  server_url="https://update.code.visualstudio.com/commit:${release_commit}/server-linux-arm64/stable"
+  curl --fail --location --retry 3 --retry-all-errors "$server_url" --output "$archive"
+  actual_archive_sha="$(sha256sum "$archive" | awk '{print $1}')"
+  [[ "$actual_archive_sha" == "$release_archive_sha" ]] || fail "$release_version archive SHA-256 mismatch: expected $release_archive_sha got $actual_archive_sha"
+  python3 "$ROOT/ci/extract-server.py" "$archive" "$extracted"
+  python3 - "$extracted" "$server_root" "$release_commit" "$release_version" <<'PY'
 import json,pathlib,shutil,sys
 source=pathlib.Path(sys.argv[1]); dest=pathlib.Path(sys.argv[2]); commit=sys.argv[3]; version=sys.argv[4]
 products=list(source.rglob('product.json'))
@@ -304,37 +250,48 @@ for candidate in products:
         matching.append(candidate)
 if len(matching)!=1: raise SystemExit(f'expected exactly one product.json for {version}/{commit}, found {len(matching)}')
 server=matching[0].parent
-if dest.exists(): shutil.rmtree(dest)
+dest.parent.mkdir(parents=True, exist_ok=True)
 shutil.copytree(server,dest,symlinks=True)
 print(f'SERVER_ARCHIVE_OK version={version} commit={commit}')
 PY
+  python3 "$ROOT/ci/verify-server-abi.py" \
+    --server-root "$server_root" \
+    --version "$release_version" \
+    --commit "$release_commit" \
+    --node-target "$NODE_VERSION"
 
+  log "Apply release-bound exact-byte patches for $release_version"
+  python3 "$ROOT/tools/apply_patches.py" \
+    --server-root "$server_root" \
+    --manifest "$ROOT/$release_patches" \
+    --patch-dir "$ROOT/dependencies/patches" \
+    --repo-root "$ROOT" \
+    --staging-dir "$patch_staging"
+  cp -a "$patch_staging/." "$server_root/"
 
-log 'Apply exact-byte VS Code patches'
-PATCH_STAGING="$WORK/patched-server-files"
-python3 "$ROOT/tools/apply_patches.py" \
-  --server-root "$PAYLOAD/server" \
-  --manifest "$ROOT/runtime/manifest/patches.json" \
-  --patch-dir "$ROOT/dependencies/patches" \
-  --repo-root "$ROOT" \
-  --staging-dir "$PATCH_STAGING"
-cp -a "$PATCH_STAGING/." "$PAYLOAD/server/"
-log 'Exclude GitHub Copilot from the Bionic Model 3 server profile'
-python3 "$ROOT/ci/bionic-extension-exclusions.py" \
-  "$PAYLOAD/server" \
-  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
-  --apply
-log 'Verify Bionic extension exclusions'
-python3 "$ROOT/ci/bionic-extension-exclusions.py" \
-  "$PAYLOAD/server" \
-  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
-  --verify
-log 'Enforce the upstream native ELF artifact policy'
-python3 "$ROOT/ci/native-artifact-policy.py" \
-  "$PAYLOAD/server" \
-  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
-  --exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
-  --apply --bootstrap
+  log "Exclude reviewed extensions from $release_version"
+  python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+    "$server_root" \
+    --manifest "$ROOT/$release_exclusions" \
+    --release-version "$release_version" \
+    --apply
+  python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+    "$server_root" \
+    --manifest "$ROOT/$release_exclusions" \
+    --release-version "$release_version" \
+    --verify
+
+  log "Apply upstream native ELF policy for $release_version"
+  python3 "$ROOT/ci/native-artifact-policy.py" \
+    "$server_root" \
+    --policy "$ROOT/$release_native" \
+    --release-version "$release_version" \
+    --replacement-root "$PAYLOAD" \
+    --exclusions-manifest "$ROOT/$release_exclusions" \
+    --apply --bootstrap
+done <<< "$SERVER_RELEASES_METADATA"
+
+[[ -d "$SERVER_ROOT" ]] || fail "selected server $SERVER_RELEASE_VERSION was not staged"
 log 'Build the upstream native addons'
 python3 - "$ROOT" <<'PY' > "$WORK/addons.tsv"
 import json,pathlib,sys
@@ -385,14 +342,16 @@ if p.get('name') != sys.argv[2] or p.get('version') != sys.argv[3]:
     raise SystemExit(f"source package identity mismatch: expected {sys.argv[2]}@{sys.argv[3]}, got {p.get('name')}@{p.get('version')}")
 PY
 
-  target_package="$PAYLOAD/server/node_modules/$name"
-  [[ -f "$target_package/package.json" ]] || fail "$name is absent from the pinned VS Code Server archive"
-  python3 - "$target_package/package.json" "$name" "$version" <<'PY'
+  for server_root in "${SERVER_ROOTS[@]}"; do
+    target_package="$server_root/node_modules/$name"
+    [[ -f "$target_package/package.json" ]] || fail "$name is absent from server release tree $server_root"
+    python3 - "$target_package/package.json" "$name" "$version" "$server_root" <<'PY'
 import json,sys
 p=json.load(open(sys.argv[1]))
 if p.get('name') != sys.argv[2] or p.get('version') != sys.argv[3]:
-    raise SystemExit(f"server addon identity mismatch: expected {sys.argv[2]}@{sys.argv[3]}, got {p.get('name')}@{p.get('version')}")
+    raise SystemExit(f"server addon identity mismatch in {sys.argv[4]}: expected {sys.argv[2]}@{sys.argv[3]}, got {p.get('name')}@{p.get('version')}")
 PY
+  done
 
   # Runtime JS dependencies already come from the exact official server archive.
   # Only the header-only N-API build dependency is installed in source workspace.
@@ -454,14 +413,14 @@ PY
   filename="${artifact##*/}"
   built="$source/build/Release/$filename"
   [[ -f "$built" ]] || fail "$name did not produce $built"
-  target="$PAYLOAD/server/$artifact"
+  target="$PAYLOAD/shared-addons/$artifact"
   mkdir -p "$(dirname "$target")"
   install -m 0755 "$built" "$target"
   printf 'ADDON_BUILT %s %s\n' "$name" "$(sha256sum "$target" | awk '{print $1}')"
 done < "$WORK/addons.tsv"
 
 log 'Verify the Bionic kerberos addon and drop the upstream glibc copy'
-KERBEROS_ADDON="$PAYLOAD/server/node_modules/kerberos/build/Release/kerberos.node"
+KERBEROS_ADDON="$PAYLOAD/shared-addons/node_modules/kerberos/build/Release/kerberos.node"
 [[ -f "$KERBEROS_ADDON" ]] || fail 'kerberos addon missing from the staged server tree'
 if readelf --version-info "$KERBEROS_ADDON" 2>/dev/null | grep -q 'GLIBC_'; then
   fail 'kerberos addon contains glibc symbol versions'
@@ -490,11 +449,13 @@ for library in $kerberos_needed; do
   esac
 done
 printf 'KERBEROS_NEEDED %s\n' "$kerberos_needed"
-KERBEROS_OBJTARGET="$PAYLOAD/server/node_modules/kerberos/build/Release/obj.target/kerberos.node"
-if [[ -e "$KERBEROS_OBJTARGET" ]]; then
-  rm -f "$KERBEROS_OBJTARGET"
-  printf 'REMOVED_UPSTREAM_GLIBC_ARTIFACT %s\n' "$KERBEROS_OBJTARGET"
-fi
+for server_root in "${SERVER_ROOTS[@]}"; do
+  KERBEROS_OBJTARGET="$server_root/node_modules/kerberos/build/Release/obj.target/kerberos.node"
+  if [[ -e "$KERBEROS_OBJTARGET" ]]; then
+    rm -f "$KERBEROS_OBJTARGET"
+    printf 'REMOVED_UPSTREAM_GLIBC_ARTIFACT %s\n' "$KERBEROS_OBJTARGET"
+  fi
+done
 for soname in libgssapi_krb5.so.2 libkrb5.so.3; do
   [[ -e "$TERMUX_PREFIX/lib/$soname" ]] || fail "Termux krb5 runtime library missing: $soname"
 done
@@ -507,14 +468,15 @@ bionic_library_is_needed libgssapi_krb5.so.2 "$kerberos_needed" ||
 log 'Build Rust vsda N-API adapter'
 VSDA_ROOT="$ROOT/native/vsda-rs"
 [[ -f "$VSDA_ROOT/Cargo.lock" ]] || fail 'vsda Cargo.lock missing'
-python3 - "$VSDA_ROOT/Cargo.toml" "$PAYLOAD/server/node_modules/vsda/package.json" <<'PY'
+python3 - "$VSDA_ROOT/Cargo.toml" "${SERVER_ROOTS[@]}" <<'PY'
 import json,pathlib,re,sys
 cargo=pathlib.Path(sys.argv[1]).read_text()
-package=json.load(open(sys.argv[2]))
 if not re.search(r'^name\s*=\s*"vsda"$',cargo,re.M) or not re.search(r'^version\s*=\s*"1\.4\.4"$',cargo,re.M):
     raise SystemExit('vsda Cargo package identity/version mismatch')
-if package.get('name')!='vsda' or package.get('version')!='1.4.4':
-    raise SystemExit(f"VS Code server vsda package identity mismatch: {package.get('name')}@{package.get('version')}")
+for server_root in map(pathlib.Path,sys.argv[2:]):
+    package=json.loads((server_root/'node_modules/vsda/package.json').read_text())
+    if package.get('name')!='vsda' or package.get('version')!='1.4.4':
+        raise SystemExit(f"VS Code server vsda package identity mismatch in {server_root}: {package.get('name')}@{package.get('version')}")
 PY
 cargo test --locked --manifest-path "$VSDA_ROOT/Cargo.toml"
 cargo build --locked --release --bin vsda-cli \
@@ -524,21 +486,46 @@ cargo check --locked --features napi --lib \
 cargo build --locked --release --features napi --lib \
   --manifest-path "$VSDA_ROOT/Cargo.toml"
 VSDA_TARGET="$CARGO_TARGET_DIR/release/vsda.node"
-install -d "$PAYLOAD/server/node_modules/vsda/build/Release"
+install -d "$PAYLOAD/shared-addons/node_modules/vsda/build/Release"
 install -m 0755 "$CARGO_TARGET_DIR/release/libvsda.so" "$VSDA_TARGET"
-install -m 0755 "$VSDA_TARGET" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
-VSDA_CLI="$CARGO_TARGET_DIR/release/vsda-cli" node "$ROOT/tests/native/vsda-napi-smoke.cjs" "$PAYLOAD/server/node_modules/vsda/build/Release/vsda.node"
+install -m 0755 "$VSDA_TARGET" "$PAYLOAD/shared-addons/node_modules/vsda/build/Release/vsda.node"
+VSDA_CLI="$CARGO_TARGET_DIR/release/vsda-cli" node "$ROOT/tests/native/vsda-napi-smoke.cjs" "$PAYLOAD/shared-addons/node_modules/vsda/build/Release/vsda.node"
+
+log 'Copy the single verified Bionic addon build into the server tree'
+for server_root in "${SERVER_ROOTS[@]}"; do
+  python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/shared-addons" "$server_root" <<'PY'
+import json, pathlib, shutil, sys
+manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
+source_root = pathlib.Path(sys.argv[2])
+target_root = pathlib.Path(sys.argv[3])
+for addon in manifest["addons"]:
+    rel = pathlib.PurePosixPath(addon["artifact"])
+    if rel.is_absolute() or ".." in rel.parts:
+        raise SystemExit(f"unsafe addon artifact path: {addon['artifact']}")
+    source = source_root.joinpath(*rel.parts)
+    target = target_root.joinpath(*rel.parts)
+    if not source.is_file() or source.is_symlink():
+        raise SystemExit(f"missing regular shared addon build: {source}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    if source.read_bytes() != target.read_bytes():
+        raise SystemExit(f"copied addon differs from shared build: {addon['name']} in {target_root}")
+    print(f"SHARED_ADDON_STAGED {addon['name']} {target_root}")
+PY
+ done
 
 # The hash comparison must run after every addon reached its final state: the
 # Rust build above replaces the upstream vsda module with the Bionic one, and
 # the upstream archive ships a prebuilt glibc vsda.node that would otherwise
 # be compared instead.
-log 'Verify every built native addon against the pinned manifest hash'
-python3 "$ROOT/ci/verify-addon-hashes.py" \
-  --manifest "$ROOT/runtime/manifest/addons.json" \
-  --server-root "$PAYLOAD/server" \
-  --mode "$ADDON_HASH_MODE" ||
-  fail "the built native addons do not match the pinned manifest hashes"
+log 'Verify every built native addon against the pinned manifest hash in every server tree'
+while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+  python3 "$ROOT/ci/verify-addon-hashes.py" \
+    --manifest "$ROOT/runtime/manifest/addons.json" \
+    --server-root "$PAYLOAD/.vscode-server/bin/$release_commit" \
+    --mode "$ADDON_HASH_MODE" ||
+    fail "$release_version native addons do not match the pinned manifest hashes"
+done <<< "$SERVER_RELEASES_METADATA"
 
 log 'Stage the exact Bionic runtime'
 install -m 0755 "$NODE" "$PAYLOAD/runtime/bin/node"
@@ -553,57 +540,72 @@ for item in manifest['bundled_libraries']:
 PY
 install -m 0644 "$ROOT/runtime/platform-linux-quiet.cjs" "$PAYLOAD/runtime/platform-linux-quiet.cjs"
 install -m 0644 "$ROOT/runtime/bionic-watcher-fallback.cjs" "$PAYLOAD/runtime/bionic-watcher-fallback.cjs"
-rm -f "$PAYLOAD/server/node"
-ln -s ../runtime/bin/node "$PAYLOAD/server/node"
 
-log 'Verify every policy-declared Bionic replacement in the final server payload'
+log 'Install a relative symlink to the one shared Bionic Node runtime in every server tree'
 replacement_verify_args=(--verify-replacements)
-if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then
+if [[ "$ADDON_HASH_MODE" == bootstrap || "$ADDON_HASH_MODE" == candidate ]]; then
   replacement_verify_args+=(--bootstrap)
 fi
-python3 "$ROOT/ci/native-artifact-policy.py" \
-  "$PAYLOAD/server" \
-  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
-  --replacement-root "$PAYLOAD" \
-  "${replacement_verify_args[@]}"
+while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+  server_root="$PAYLOAD/.vscode-server/bin/$release_commit"
+  rm -f "$server_root/node"
+  ln -s ../../../runtime/bin/node "$server_root/node"
+  python3 "$ROOT/ci/native-artifact-policy.py" \
+    "$server_root" \
+    --policy "$ROOT/$release_native" \
+    --release-version "$release_version" \
+    --replacement-root "$PAYLOAD" \
+    "${replacement_verify_args[@]}"
 
-log 'Ensure parcel watcher resolves the locally built Bionic module'
-for libc_variant in glibc musl; do
-  optional_package="$PAYLOAD/server/node_modules/@parcel/watcher-linux-arm64-$libc_variant"
-  if [[ -e "$optional_package" ]]; then
-    rm -rf "$optional_package"
-    printf 'REMOVED_INCOMPATIBLE_PARCEL_PREBUILD %s\n' "$libc_variant"
-  fi
+done <<< "$SERVER_RELEASES_METADATA"
+
+log 'Ensure parcel watcher resolves the locally built Bionic module in every server tree'
+for server_root in "${SERVER_ROOTS[@]}"; do
+  for libc_variant in glibc musl; do
+    optional_package="$server_root/node_modules/@parcel/watcher-linux-arm64-$libc_variant"
+    if [[ -e "$optional_package" ]]; then
+      rm -rf "$optional_package"
+      printf 'REMOVED_INCOMPATIBLE_PARCEL_PREBUILD %s\n' "$optional_package"
+    fi
+  done
 done
 
-log 'Verify final server ELF inventory after all removals and replacements'
-python3 "$ROOT/ci/native-artifact-policy.py" \
-  "$PAYLOAD/server" \
-  --policy "$ROOT/runtime/manifest/native-artifacts.json" \
-  --replacement-root "$PAYLOAD" \
-  --exclusions-manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
-  --verify-final
-
-log 'Run addon smoke tests with the staged Node and ICU libraries'
-(cd "$PAYLOAD/server" && \
-  LD_LIBRARY_PATH="$PAYLOAD/runtime/lib:$TERMUX_PREFIX/lib" \
-  NODE_OPTIONS="--require=$PAYLOAD/runtime/platform-linux-quiet.cjs --require=$PAYLOAD/runtime/bionic-watcher-fallback.cjs" \
-  "$PAYLOAD/runtime/bin/node" "$ROOT/ci/smoke-addons.cjs")
+log 'Verify final server ELF inventory for every release after all removals and replacements'
+while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+  server_root="$PAYLOAD/.vscode-server/bin/$release_commit"
+  python3 "$ROOT/ci/native-artifact-policy.py" \
+    "$server_root" \
+    --policy "$ROOT/$release_native" \
+    --release-version "$release_version" \
+    --replacement-root "$PAYLOAD" \
+    --exclusions-manifest "$ROOT/$release_exclusions" \
+    --verify-final
+  log "Run addon smoke tests for server $release_version"
+  (cd "$server_root" && \
+    LD_LIBRARY_PATH="$PAYLOAD/runtime/lib:$TERMUX_PREFIX/lib" \
+    NODE_OPTIONS="--require=$PAYLOAD/runtime/platform-linux-quiet.cjs --require=$PAYLOAD/runtime/bionic-watcher-fallback.cjs" \
+    "$PAYLOAD/runtime/bin/node" "$ROOT/ci/smoke-addons.cjs")
+  python3 "$ROOT/ci/bionic-extension-exclusions.py" \
+    "$server_root" \
+    --manifest "$ROOT/$release_exclusions" \
+    --release-version "$release_version" \
+    --verify
+done <<< "$SERVER_RELEASES_METADATA"
 
 log 'Inspect every ELF in the complete staged runtime for glibc dependencies'
 bash "$ROOT/ci/check-bionic-elf.sh" "$PAYLOAD"
 log 'Report legacy ICU symbol references without suppressing unresolved warnings'
 python3 "$ROOT/ci/audit-icu-symbols.py" "$PAYLOAD" | tee "$WORK/icu-symbol-report.txt"
 
-log 'Final verification: excluded extensions are absent from the packaged server'
-python3 "$ROOT/ci/bionic-extension-exclusions.py" \
-  "$PAYLOAD/server" \
-  --manifest "$ROOT/runtime/manifest/bionic-extension-exclusions.json" \
-  --verify
-
 log 'Build the actual installable Termux .deb'
 BOOTSTRAP_SUFFIX=
-if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=~bootstrap; fi
+UPGRADE_TEST_SUFFIX=~bootstrap2
+if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then
+  BOOTSTRAP_SUFFIX=~bootstrap
+elif [[ "$ADDON_HASH_MODE" == candidate ]]; then
+  BOOTSTRAP_SUFFIX=~candidate
+  UPGRADE_TEST_SUFFIX=~candidate2
+fi
 # The packaging stage transforms the staged server tree in place, so it must
 # run exactly once per stage: a second invocation would compare the already
 # transformed server-main.js against the patch chain hash. The upgrade and
@@ -616,9 +618,11 @@ if [[ "$ADDON_HASH_MODE" == bootstrap ]]; then BOOTSTRAP_SUFFIX=~bootstrap; fi
 # bootstrap candidate and below the release version; in a release build it
 # sorts below the release candidate, so the device installs it first and
 # then upgrades to the release package.
-UPGRADE_TEST_VERSION="${SERVER_VERSION}-1~bootstrap2"
+BUNDLE_VERSION="$(python3 "$ROOT/ci/server_release_catalog.py" --bundle-version)" || fail 'cannot resolve multi-server bundle version'
+UPGRADE_TEST_VERSION="${BUNDLE_VERSION}-1${UPGRADE_TEST_SUFFIX}"
 ADDON_HASH_MODE="$ADDON_HASH_MODE" \
-PACKAGE_VERSION="${PACKAGE_VERSION:-${SERVER_VERSION}-1${BOOTSTRAP_SUFFIX}}" \
+SERVER_RELEASE_VERSION="$SERVER_RELEASE_VERSION" \
+PACKAGE_VERSION="${PACKAGE_VERSION:-${BUNDLE_VERSION}-1${BOOTSTRAP_SUFFIX}}" \
 UPGRADE_TEST_VERSION="$UPGRADE_TEST_VERSION" \
 STAGE_ROOT="$STAGE" OUT_DIR="$OUT" \
   bash "$ROOT/packaging/build-deb.sh"
@@ -661,13 +665,20 @@ PACKAGE_DATA_SENTINEL="$PACKAGE_ROOT/.vscode-server/data/bionic-preserve-sentine
 [[ ! -e "$PACKAGE_DATA_SENTINEL" && ! -L "$PACKAGE_DATA_SENTINEL" ]] || fail 'package data preservation sentinel already exists'
 mkdir -p "${PACKAGE_DATA_SENTINEL%/*}"
 printf 'preserve-package-data\n' > "$PACKAGE_DATA_SENTINEL"
-INSTALLED_NODE="$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$SERVER_COMMIT/node"
-[[ -x "$INSTALLED_NODE" ]] || fail 'installed Remote-SSH Node launcher missing'
-[[ "$("$INSTALLED_NODE" --version)" == "v$NODE_VERSION" ]] || fail 'installed package Node version mismatch'
-[[ "$("$INSTALLED_NODE" -p 'process.platform')" == "linux" ]] || fail 'installed package platform shim failed'
-[[ "$("$INSTALLED_NODE" -p 'process.env.VSCODE_AGENT_FOLDER')" == "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server" ]] || fail 'installed package did not isolate VSCODE_AGENT_FOLDER from ~/.vscode-server'
+for release_root in "${SERVER_ROOTS[@]}"; do
+  release_commit="${release_root##*/}"
+  installed_root="$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$release_commit"
+  installed_node="$installed_root/node"
+  [[ -x "$installed_node" ]] || fail "installed Node launcher missing for $release_commit"
+  [[ -f "$installed_root/out/server-main.js" ]] || fail "installed server-main.js missing for $release_commit"
+  [[ "$("$installed_node" --version)" == "v$NODE_VERSION" ]] || fail "installed package Node version mismatch for $release_commit"
+  [[ "$("$installed_node" -p 'process.platform')" == "linux" ]] || fail "installed package platform shim failed for $release_commit"
+  [[ "$("$installed_node" -p 'process.env.VSCODE_AGENT_FOLDER')" == "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server" ]] || fail "installed package did not isolate VSCODE_AGENT_FOLDER for $release_commit"
+done
 dpkg -r vscode-server-bionic
-[[ ! -e "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$SERVER_COMMIT" ]] || fail 'package removal left the packaged server tree behind'
+for release_commit in "${SERVER_COMMITS[@]}"; do
+  [[ ! -e "$TERMUX_PREFIX/lib/vscode-server-bionic/.vscode-server/bin/$release_commit" ]] || fail "package removal left server tree $release_commit behind"
+done
 [[ ! -e "$TERMUX_PREFIX/bin/code-server-bionic" ]] || fail 'package removal left the command wrapper behind'
 [[ -f "$PACKAGE_DATA_SENTINEL" ]] || fail 'dpkg removal deleted user data under the package-owned VSCODE_AGENT_FOLDER'
 case "$HOME_SERVER_KIND" in
@@ -683,7 +694,7 @@ log 'Write deterministic build provenance'
 mapfile -t PACKAGE_FILES < <(find "$OUT" -maxdepth 1 -type f -name '*.deb' -print)
 [[ "${#PACKAGE_FILES[@]}" -eq 1 ]] || fail "expected exactly one installable .deb in OUT_DIR, found ${#PACKAGE_FILES[@]}"
 PACKAGE_FILE="${PACKAGE_FILES[0]}"
-SERVER_ARCHIVE_SHA256="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64.tar.gz" | awk '{print $1}')"
+SERVER_ARCHIVE_SHA256="$(sha256sum "$WORK/downloads/vscode-server-linux-arm64-${SERVER_VERSION}.tar.gz" | awk '{print $1}')"
 PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
 {
   printf 'source_commit=%s\n' "$SOURCE_COMMIT"
@@ -692,8 +703,13 @@ PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
   printf 'source_date_epoch=%s\n' "$SOURCE_DATE_EPOCH"
   printf 'server_version=%s\n' "$SERVER_VERSION"
   printf 'server_commit=%s\n' "$SERVER_COMMIT"
+  printf 'bundle_version=%s\n' "$BUNDLE_VERSION"
   printf 'server_archive_sha256=%s\n' "$SERVER_ARCHIVE_SHA256"
-  printf 'server_archive_sha256_status=%s\n' "$(get_toolchain server_archive sha256_status)"
+  printf 'server_archive_sha256_status=%s\n' "$SERVER_ARCHIVE_SHA_STATUS"
+  printf '\n[server_releases]\n'
+  while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+    printf '%s=%s archive_sha256=%s archive_status=%s default=%s\n' "$release_version" "$release_commit" "$release_archive_sha" "$release_archive_status" "$release_default"
+  done <<< "$SERVER_RELEASES_METADATA"
   printf 'termux_image=%s\n' "$TERMUX_IMAGE_REF"
   printf 'node_version=%s\n' "$NODE_VERSION"
   printf 'node_sha256=%s\n' "$EXPECTED_NODE_SHA"
@@ -720,10 +736,16 @@ PACKAGE_SHA256="$(sha256sum "$PACKAGE_FILE" | awk '{print $1}')"
   printf 'upstream_lock_sha256=%s\n' "$(sha256sum "$ROOT/dependencies/upstream.lock.json" | awk '{print $1}')"
   printf 'runtime_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/runtime.json" | awk '{print $1}')"
   printf 'addons_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/addons.json" | awk '{print $1}')"
-  printf 'patches_manifest_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/patches.json" | awk '{print $1}')"
-  printf 'bionic_extension_exclusions_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/bionic-extension-exclusions.json" | awk '{print $1}')"
+  printf 'patches_manifest_sha256=%s\n' "$(sha256sum "$PATCHES_MANIFEST" | awk '{print $1}')"
+  printf 'bionic_extension_exclusions_sha256=%s\n' "$(sha256sum "$EXTENSION_EXCLUSIONS_MANIFEST" | awk '{print $1}')"
+  printf '\n[release_manifests]\n'
+  while IFS=$'\t' read -r release_version release_commit release_archive_sha release_archive_status release_patches release_native release_exclusions release_default; do
+    printf '%s.patches=%s\n' "$release_version" "$(sha256sum "$ROOT/$release_patches" | awk '{print $1}')"
+    printf '%s.native_artifacts=%s\n' "$release_version" "$(sha256sum "$ROOT/$release_native" | awk '{print $1}')"
+    printf '%s.extension_exclusions=%s\n' "$release_version" "$(sha256sum "$ROOT/$release_exclusions" | awk '{print $1}')"
+  done <<< "$SERVER_RELEASES_METADATA"
   printf 'extension_signature_policy_sha256=%s\n' "$(sha256sum "$ROOT/ci/bionic-extension-signatures.py" | awk '{print $1}')"
-  printf 'native_artifact_policy_sha256=%s\n' "$(sha256sum "$ROOT/runtime/manifest/native-artifacts.json" | awk '{print $1}')"
+  printf 'native_artifact_policy_sha256=%s\n' "$(sha256sum "$NATIVE_ARTIFACTS_MANIFEST" | awk '{print $1}')"
   printf 'toolchain_lock_sha256=%s\n' "$(sha256sum "$TOOLCHAIN_LOCK" | awk '{print $1}')"
   printf '\n[runtime_libraries]\n'
   python3 - "$ROOT/runtime/manifest/runtime.json" "$PAYLOAD/runtime/lib" <<'PY'
@@ -735,7 +757,7 @@ for item in manifest['bundled_libraries']:
     print(f"{item['name']}={hashlib.sha256(p.read_bytes()).hexdigest()}")
 PY
   printf '\n[native_modules]\n'
-  python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/server" <<'PY'
+  python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/shared-addons" <<'PY'
 import hashlib,json,pathlib,sys
 manifest=json.load(open(sys.argv[1]))
 root=pathlib.Path(sys.argv[2])
@@ -753,7 +775,7 @@ for dep in lock['dependencies']:
 PY
 } > "$OUT/build-info.txt"
 cp "$WORK/icu-symbol-report.txt" "$OUT/icu-symbol-report.txt"
-python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/server" > "$OUT/addon-output-hashes.json" <<'PY'
+python3 - "$ROOT/runtime/manifest/addons.json" "$PAYLOAD/shared-addons" > "$OUT/addon-output-hashes.json" <<'PY'
 import hashlib,json,pathlib,sys
 manifest=json.loads(pathlib.Path(sys.argv[1]).read_text())
 root=pathlib.Path(sys.argv[2])

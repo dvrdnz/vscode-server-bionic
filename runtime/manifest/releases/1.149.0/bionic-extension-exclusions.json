@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "profile": "termux-bionic-aarch64",
+  "upstream": {
+    "version": "1.149.0",
+    "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28"
+  },
+  "exclusions": [
+    {
+      "extension_id": "GitHub.copilot-chat",
+      "publisher": "GitHub",
+      "name": "copilot-chat",
+      "path": "extensions/copilot",
+      "action": "remove",
+      "reason": "Exclude the observed GitHub.copilot-chat 0.77.0 extension from the Bionic profile. Its upstream identity and package.json bytes are pinned from the 1.149.0 server tree; its SDK native ELF payload is separately inventoried.",
+      "version": "0.77.0",
+      "package_json_sha256": "4ce6beb63d945f5c8c245ad43fa0d81027736482cc18cafd5a3082dc6f881a0c"
+    }
+  ]
+}

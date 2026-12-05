@@ -75,21 +75,29 @@ JSONNODE
 python3 "$ROOT/ci/native-artifact-policy.py" "$NODE_PAYLOAD/server" --policy "$TMP/node-policy.json" --replacement-root "$NODE_PAYLOAD" --verify-final >/dev/null
 echo 'PASS: final inventory verifies the reviewed bundled Node symlink and replacement'
 
-# Addon replacements are installed under PAYLOAD/server, while the policy root is PAYLOAD.
+# Shared add-on replacements are built once, then copied byte-identically into
+# every commit-specific server tree. The policy root remains PAYLOAD.
 ADDON_PAYLOAD="$TMP/addon-payload"
 ADDON_PATH="node_modules/example-addon/build/Release/example.node"
-mkdir -p "$ADDON_PAYLOAD/server/$(dirname "$ADDON_PATH")"
-python3 - "$ADDON_PAYLOAD/server/$ADDON_PATH" <<'PYADDON'
+mkdir -p "$ADDON_PAYLOAD/shared-addons/$(dirname "$ADDON_PATH")" "$ADDON_PAYLOAD/server/$(dirname "$ADDON_PATH")"
+python3 - "$ADDON_PAYLOAD/shared-addons/$ADDON_PATH" <<'PYADDON'
 import pathlib,struct,sys
 h=bytearray(64); h[:4]=b'\x7fELF'; h[4]=2; h[5]=1; struct.pack_into('<H',h,18,183)
 pathlib.Path(sys.argv[1]).write_bytes(h+b'BIONIC-ADDON')
 PYADDON
+cp "$ADDON_PAYLOAD/shared-addons/$ADDON_PATH" "$ADDON_PAYLOAD/server/$ADDON_PATH"
 cat > "$TMP/addon-policy.json" <<'JSONADDON'
-{"schema_version":1,"upstream":{"version":"1.148.0","commit":"661626d0e72f97806550790a98fb87116c9db825"},"release_ready":false,"release_gate":{"blocking_dispositions":["unresolved","conditional"],"unknown_artifacts_block":true},"artifacts":[{"path":"node_modules/example-addon/build/Release/example.node","format":"elf","arch":"aarch64","abi":"bionic","disposition":"replace","replacement":{"path":"server/node_modules/example-addon/build/Release/example.node","upstream_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"consumer":"test","evidence":"fixture"}]}
+{"schema_version":1,"upstream":{"version":"1.148.0","commit":"661626d0e72f97806550790a98fb87116c9db825"},"release_ready":false,"release_gate":{"blocking_dispositions":["unresolved","conditional"],"unknown_artifacts_block":true},"artifacts":[{"path":"node_modules/example-addon/build/Release/example.node","format":"elf","arch":"aarch64","abi":"bionic","disposition":"replace","replacement":{"path":"shared-addons/node_modules/example-addon/build/Release/example.node","upstream_sha256":"0000000000000000000000000000000000000000000000000000000000000000"},"consumer":"test","evidence":"fixture"}]}
 JSONADDON
 python3 "$ROOT/ci/native-artifact-policy.py" "$ADDON_PAYLOAD/server" --policy "$TMP/addon-policy.json" --replacement-root "$ADDON_PAYLOAD" --verify-replacements --bootstrap >/dev/null
 python3 "$ROOT/ci/native-artifact-policy.py" "$ADDON_PAYLOAD/server" --policy "$TMP/addon-policy.json" --replacement-root "$ADDON_PAYLOAD" --verify-final >/dev/null
-echo 'PASS: addon replacements resolve under PAYLOAD/server for both replacement and final verification'
+echo 'PASS: shared addon replacement verifies against byte-identical server copy'
+printf 'MUTATED' >> "$ADDON_PAYLOAD/server/$ADDON_PATH"
+if python3 "$ROOT/ci/native-artifact-policy.py" "$ADDON_PAYLOAD/server" --policy "$TMP/addon-policy.json" --replacement-root "$ADDON_PAYLOAD" --verify-final >"$TMP/out" 2>&1; then
+  echo 'FAIL: final verification accepted a server addon differing from the shared replacement' >&2; exit 1
+fi
+grep -q 'differs from its declared replacement source' "$TMP/out"
+echo 'PASS: final verification rejects a server addon that differs from shared replacement bytes'
 
 # A bootstrap payload may be built while output hashes remain pending, but its release gate stays closed.
 BOOTSTRAP_SERVER="$TMP/bootstrap-server"

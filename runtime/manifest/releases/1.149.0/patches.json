@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "patches": [
+    {
+      "id": "server-main-node-options",
+      "file": "dependencies/patches/releases/1.149.0/server-main-node-options.patch.json",
+      "target_commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "target_file": "out/server-main.js",
+      "base_sha256": "40672aed85938bae6f663e1b3f05c43ba94cc605545bd4ec4fd409cd540db500",
+      "result_sha256": "ab5f11781095e7ee4fbf9721fe2522330d950a77e4224a2e5c5162e92faf708e",
+      "base_provenance": "verified_upstream",
+      "sha256": "1dbbac5dd3b5f776da7f9fd27c2f74f56e911987f4f0f18d1b32498ec478e37d",
+      "target_version": "1.149.0",
+      "upstream_patch_descriptor_sha256": "f8660ef005e1ac2f7fc2a8cb4a72eaec9b69241ac36f8cc88ff695b2b26a4415",
+      "upstream_patch_descriptor_path": "dependencies/patches/server-main-node-options.patch.json"
+    },
+    {
+      "id": "extension-host-node-options",
+      "file": "dependencies/patches/releases/1.149.0/extension-host-node-options.patch.json",
+      "target_commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "target_file": "out/vs/workbench/api/node/extensionHostProcess.js",
+      "base_sha256": "3d83b6af583c9ea155e0ba7d0e6a66c12e04473aad194efddbb0d5fe80e39863",
+      "result_sha256": "676419a23749941ac5e8438dc45b2b323bab6a9c09e952b911eb158cf3fc0fcd",
+      "base_provenance": "verified_upstream",
+      "sha256": "4ca2af82efe6829e0f813e88996c8aa9596cc7c2e05e5cb9eb163200bf7c0f90",
+      "target_version": "1.149.0",
+      "upstream_patch_descriptor_sha256": "e25cd89dc973fa6971fc8d6df08890681f62ac5504e1883fa4088f766e90c705",
+      "upstream_patch_descriptor_path": "dependencies/patches/extension-host-node-options.patch.json"
+    },
+    {
+      "id": "bionic-disable-agent-host",
+      "file": "dependencies/patches/releases/1.149.0/bionic-disable-agent-host.patch.json",
+      "target_commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "target_file": "out/server-main.js",
+      "base_sha256": "ab5f11781095e7ee4fbf9721fe2522330d950a77e4224a2e5c5162e92faf708e",
+      "result_sha256": "b08fa2b2f3f53709081a931ec073400512c49bd75b7c40b33456e2c9de688b38",
+      "base_provenance": "verified_prior_patch:server-main-node-options",
+      "sha256": "a98f66a4fb2e570d38e7cadd857659f0148b4ee28e1567b441f363000aa0982d",
+      "target_version": "1.149.0",
+      "upstream_patch_descriptor_sha256": "5813d2a6fc53140bbded745e55997d8ad4f956b227fd4e21fbe915f831dae277",
+      "upstream_patch_descriptor_path": "dependencies/patches/bionic-disable-agent-host.patch.json"
+    },
+    {
+      "id": "bionic-disable-copilot-sandbox-certificate-commands",
+      "file": "dependencies/patches/releases/1.149.0/bionic-disable-copilot-sandbox-certificate-commands.patch.json",
+      "target_commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "target_file": "out/server-main.js",
+      "base_sha256": "b08fa2b2f3f53709081a931ec073400512c49bd75b7c40b33456e2c9de688b38",
+      "result_sha256": "67022df6d3f242e9994fe8282a31dd29c084e6277a42cfd0e368989e47b9fa31",
+      "base_provenance": "verified_prior_patch:bionic-disable-agent-host",
+      "sha256": "e13a01a6aa7d07bbe61ffa4a76d490f89ea9a58859499bbb92c67b00398ecd72",
+      "target_version": "1.149.0",
+      "upstream_patch_descriptor_sha256": "3e47f0f7d3d1efcfa8b0445ffc2d9e061f0f7e84171f175b5f8c65d24e2a27a6",
+      "upstream_patch_descriptor_path": "dependencies/patches/bionic-disable-copilot-sandbox-certificate-commands.patch.json"
+    }
+  ],
+  "blocked_patches": [],
+  "superseded_upstream_patches": [
+    {
+      "id": "bionic-disable-copilot-sandbox-certificate-commands",
+      "target_version": "1.149.0",
+      "target_commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "target_file": "out/server-main.js",
+      "base_sha256": "b08fa2b2f3f53709081a931ec073400512c49bd75b7c40b33456e2c9de688b38",
+      "base_provenance": "verified_prior_patch:bionic-disable-agent-host",
+      "source_descriptor_path": "dependencies/patches/bionic-disable-copilot-sandbox-certificate-commands.patch.json",
+      "source_descriptor_sha256": "3e47f0f7d3d1efcfa8b0445ffc2d9e061f0f7e84171f175b5f8c65d24e2a27a6",
+      "expected_occurrences": 1,
+      "observed_occurrences": 0,
+      "status": "superseded_by_release_specific_patch",
+      "replacement_patch_id": "bionic-disable-copilot-sandbox-certificate-commands",
+      "reason": "The original 1.148.0 exact replacement has no match in the 1.149.0 source. It is retained as a superseded upstream observation; a separately reviewed 1.149.0 exact replacement targets the observed sQ function and is applied after bionic-disable-agent-host."
+    }
+  ]
+}

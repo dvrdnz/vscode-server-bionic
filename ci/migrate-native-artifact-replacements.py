@@ -35,7 +35,7 @@ def main() -> None:
 
     for path, digest in UPSTREAM_SHA256.items():
         item = entries[path]
-        expected_replacement_path = "runtime/bin/node" if path == "node" else "server/" + path
+        expected_replacement_path = "runtime/bin/node" if path == "node" else "shared-addons/" + path
         existing = item.get("replacement")
         replacement = {"path": expected_replacement_path, "upstream_sha256": digest}
         if isinstance(existing, dict) and existing != replacement:

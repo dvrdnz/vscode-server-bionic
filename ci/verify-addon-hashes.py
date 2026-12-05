@@ -6,8 +6,9 @@ produced. Without that comparison a pinned hash is decorative: the build would
 report a matching hash while shipping different bytes.
 
 The bootstrap hash mode learns the hashes of the first build and may therefore
-report a pending hash. The release hash mode requires every addon to be
-pinned and every built addon to match its pin exactly.
+report a pending hash. Candidate and release modes require every addon to be
+pinned and every built addon to match its pin exactly; candidate mode does not
+open the separate native-artifact release gate.
 """
 
 from __future__ import annotations
@@ -90,9 +91,9 @@ def verify(manifest_path: Path, server_root: Path, mode: str) -> None:
             + ", ".join(mismatched)
         )
     if pending:
-        if mode == "release":
+        if mode != "bootstrap":
             fail(
-                "the release build requires every native addon hash to be pinned, pending: "
+                f"the {mode} build requires every native addon hash to be pinned, pending: "
                 + ", ".join(pending)
             )
         print(f"ADDON_HASH_LEARNED {len(pending)} pending hashes in bootstrap mode")
@@ -104,7 +105,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--server-root", required=True, type=Path)
-    parser.add_argument("--mode", required=True, choices=("bootstrap", "release"))
+    parser.add_argument("--mode", required=True, choices=("bootstrap", "candidate", "release"))
     return parser.parse_args(argv)
 
 

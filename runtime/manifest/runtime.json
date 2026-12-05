@@ -11,6 +11,7 @@
     "source": {
       "type": "termux-package",
       "repository": "https://packages-cf.termux.dev/apt/termux-main",
+      "download_mirror": "https://termux.librehat.com/apt/termux-main",
       "suite": "stable/main",
       "package": "nodejs-lts",
       "package_version": "24.22.3",

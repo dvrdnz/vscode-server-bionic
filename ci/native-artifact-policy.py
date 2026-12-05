@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 from bionic_extension_exclusions import load_manifest as load_exclusions_manifest, verify_exclusions
+from server_release_catalog import DEFAULT_RELEASE_CATALOG, load_selected_release
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_POLICY = ROOT / "runtime/manifest/native-artifacts.json"
 
 
 def fail(message: str) -> None:
@@ -99,17 +99,22 @@ def verify_upstream_digest(path: Path, rel: str, expected: str) -> None:
 
 
 
-def load_policy(path: Path) -> tuple[dict, dict[str, dict]]:
+def load_policy(path: Path, expected_release: dict) -> tuple[dict, dict[str, dict]]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         fail(f"cannot read {path}: {exc}")
     if data.get("schema_version") != 1:
         fail("unsupported schema_version")
-    if data.get("upstream", {}).get("version") != "1.148.0":
-        fail("unexpected upstream version")
-    if data.get("upstream", {}).get("commit") != "661626d0e72f97806550790a98fb87116c9db825":
-        fail("unexpected upstream commit")
+    expected_identity = {
+        "version": expected_release.get("version"),
+        "commit": expected_release.get("commit"),
+    }
+    if data.get("upstream") != expected_identity:
+        fail(
+            "upstream version/commit does not match selected server release "
+            f"{expected_identity['version']} ({expected_identity['commit']})"
+        )
     gate = data.get("release_gate")
     if not isinstance(gate, dict) or gate.get("unknown_artifacts_block") is not True:
         fail("release_gate.unknown_artifacts_block must be true")
@@ -133,6 +138,13 @@ def load_policy(path: Path) -> tuple[dict, dict[str, dict]]:
             fail(f"unsupported format for {item['path']}: {item['format']}")
         if item["disposition"] not in {"keep", "replace", "remove", "conditional", "unresolved"}:
             fail(f"invalid disposition for {item['path']}")
+        upstream_sha256 = item.get("upstream_sha256")
+        if upstream_sha256 is not None and (
+            not isinstance(upstream_sha256, str)
+            or len(upstream_sha256) != 64
+            or any(c not in "0123456789abcdef" for c in upstream_sha256)
+        ):
+            fail(f"upstream_sha256 must be lowercase SHA-256: {item['path']}")
         if item["disposition"] == "replace":
             replacement = item.get("replacement")
             if not isinstance(replacement, dict):
@@ -248,8 +260,9 @@ def verify_final_payload(root: Path, entries: dict[str, dict], replacement_root:
                 fail(f"final replacement is byte-identical to upstream artifact: {rel}")
 
         if rel == "node" and disposition == "replace":
-            if not target.is_symlink() or os.readlink(target) != "../runtime/bin/node":
-                fail("final server/node must be the reviewed ../runtime/bin/node symlink")
+            expected_node_link = os.path.relpath(replacement_path, target.parent)
+            if not target.is_symlink() or os.readlink(target) != expected_node_link:
+                fail(f"final server/node must be a relative symlink to the declared bundled Node: {expected_node_link}")
             if target.resolve(strict=True) != replacement_path.resolve(strict=True):
                 fail("final server/node symlink does not resolve to the declared bundled Node")
             continue
@@ -259,23 +272,37 @@ def verify_final_payload(root: Path, entries: dict[str, dict], replacement_root:
         actual_arch = elf_arch(target)
         if actual_arch != item["arch"]:
             fail(f"final artifact architecture mismatch for {rel}: policy={item['arch']} actual={actual_arch}")
+        if disposition == "keep" and item.get("upstream_sha256") is not None:
+            verify_upstream_digest(target, rel, item["upstream_sha256"])
         if disposition == "keep" and item["abi"] == "static-musl":
             verify_static_classification(target, rel)
-            verify_upstream_digest(target, rel, item["upstream_sha256"])
-        if disposition == "replace" and replacement_path.resolve(strict=True) != target.resolve(strict=True):
-            fail(f"declared replacement path does not match final server artifact: {rel}")
+        if disposition == "replace" and sha256(target) != sha256(replacement_path):
+            fail(
+                f"final server artifact differs from its declared replacement source: {rel} "
+                f"(replacement={replacement_rel})"
+            )
 
     print(f"PASS: final server payload contains exactly {len(actual)} classified ELF files")
     print("PASS: all remove dispositions are absent and keep/replace dispositions are present")
 
 
-def run(root: Path, policy_path: Path, apply: bool, bootstrap: bool, verify_replacements: bool, verify_final: bool, replacement_root: Path, exclusions_manifest: Path | None) -> None:
+def run(
+    root: Path,
+    policy_path: Path,
+    expected_release: dict,
+    apply: bool,
+    bootstrap: bool,
+    verify_replacements: bool,
+    verify_final: bool,
+    replacement_root: Path,
+    exclusions_manifest: Path | None,
+) -> None:
     if not root.is_dir():
         fail(f"server root does not exist: {root}")
-    data, entries = load_policy(policy_path)
+    data, entries = load_policy(policy_path, expected_release)
     excluded_prefixes: list[str] = []
     if exclusions_manifest is not None:
-        exclusion_data = load_exclusions_manifest(exclusions_manifest)
+        exclusion_data = load_exclusions_manifest(exclusions_manifest, expected_release)
         excluded_prefixes = verify_exclusions(root, exclusion_data)
     blockers = [p for p, item in entries.items() if item["disposition"] in {"unresolved", "conditional"}]
 
@@ -333,9 +360,10 @@ def run(root: Path, policy_path: Path, apply: bool, bootstrap: bool, verify_repl
         actual_arch = elf_arch(actual[rel])
         if actual_arch != item["arch"]:
             fail(f"architecture mismatch for {rel}: policy={item['arch']} actual={actual_arch}")
+        if item.get("upstream_sha256") is not None:
+            verify_upstream_digest(actual[rel], rel, item["upstream_sha256"])
         if item["abi"] == "static-musl":
             verify_static_classification(actual[rel], rel)
-            verify_upstream_digest(actual[rel], rel, item["upstream_sha256"])
 
     if blockers:
         print(f"PASS: {len(entries)} upstream ELF artifacts inventoried")
@@ -357,7 +385,9 @@ def run(root: Path, policy_path: Path, apply: bool, bootstrap: bool, verify_repl
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("server_root", type=Path)
-    parser.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
+    parser.add_argument("--policy", type=Path, help="native-artifacts manifest; defaults to the selected release manifest")
+    parser.add_argument("--release-version", help="catalog version to validate (defaults to catalog default_release)")
+    parser.add_argument("--release-catalog", type=Path, default=DEFAULT_RELEASE_CATALOG)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--bootstrap", action="store_true", help="allow a non-release payload only when every ELF disposition is resolved")
     parser.add_argument("--verify-replacements", action="store_true")
@@ -370,8 +400,20 @@ def main() -> None:
         parser.error("--apply, --verify-replacements and --verify-final are mutually exclusive")
     if args.bootstrap and args.verify_final:
         parser.error("--bootstrap cannot be used with --verify-final")
+    selected_release = load_selected_release(args.release_version, args.release_catalog.resolve())
+    policy_path = args.policy or (ROOT / selected_release["manifests"]["native_artifacts"])
     replacement_root = (args.replacement_root or args.server_root).resolve()
-    run(args.server_root.resolve(), args.policy.resolve(), args.apply, args.bootstrap, args.verify_replacements, args.verify_final, replacement_root, args.exclusions_manifest.resolve() if args.exclusions_manifest else None)
+    run(
+        args.server_root.resolve(),
+        policy_path.resolve(),
+        selected_release,
+        args.apply,
+        args.bootstrap,
+        args.verify_replacements,
+        args.verify_final,
+        replacement_root,
+        args.exclusions_manifest.resolve() if args.exclusions_manifest else None,
+    )
 
 
 if __name__ == "__main__":

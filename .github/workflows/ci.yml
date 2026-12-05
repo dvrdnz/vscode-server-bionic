@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      server_release_version:
+        description: VS Code Server release to assemble
+        required: true
+        type: choice
+        default: 1.148.0
+        options:
+          - 1.148.0
+          - 1.149.0
 
 permissions:
   contents: read
@@ -24,7 +33,7 @@ jobs:
       - name: Run patch application tests
         run: python3 -m unittest discover -s tests -v
       - name: Check Python syntax
-        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py ci/audit-icu-symbols.py ci/apply-addon-source-patch.py ci/verify-addon-hashes.py tools/apply_patches.py tools/validate_manifests.py tests/test_addon_source_patch.py tests/test_addon_hash_verification.py
+        run: python3 -m py_compile ci/extract-server.py ci/native-artifact-policy.py ci/bionic-extension-signatures.py ci/bionic-extension-exclusions.py ci/bionic_extension_exclusions.py ci/server_release_catalog.py ci/verify-server-abi.py ci/audit-icu-symbols.py ci/apply-addon-source-patch.py ci/verify-addon-hashes.py tools/apply_patches.py tools/validate_manifests.py tests/test_addon_source_patch.py tests/test_addon_hash_verification.py tests/test_server_native_abi.py tests/test_server_release_consumers.py
       - name: Check Node smoke-test syntax
         run: |
           node --check ci/smoke-addons.cjs
@@ -38,11 +47,13 @@ jobs:
           # checked on its own.
           for script in \
             ci/assemble-termux-runtime.sh \
+            ci/build-termux-native-addons.sh \
             ci/addon-library-policy.sh \
             ci/build-path-guards.sh \
             ci/check-bionic-elf.sh \
             ci/source-provenance.sh \
             ci/toolchain-lock.sh \
+            ci/termux-toolchain-bootstrap.sh \
             packaging/build-deb.sh \
             tests/ci/check-addon-library-policy.sh \
             tests/ci/check-bionic-elf.sh \
@@ -57,6 +68,8 @@ jobs:
             tests/ci/check-package-pin-preflight.sh \
             tests/ci/check-pipeline-contract.sh \
             tests/ci/check-source-provenance.sh \
+            tests/ci/check-termux-native-addon-builder.sh \
+            tests/ci/check-shared-termux-toolchain-bootstrap.sh \
             tests/ci/check-toolchain-bootstrap.sh \
             tests/ci/check-toolchain-version-checks.sh \
             tests/packaging/check-build-deb-fails-closed.sh \
@@ -87,6 +100,10 @@ jobs:
         run: bash tests/ci/check-package-pin-preflight.sh
       - name: Check Termux toolchain version checks
         run: bash tests/ci/check-toolchain-version-checks.sh
+      - name: Check standalone Termux native addon builder contract
+        run: bash tests/ci/check-termux-native-addon-builder.sh
+      - name: Check shared Termux/Bionic toolchain bootstrap
+        run: bash tests/ci/check-shared-termux-toolchain-bootstrap.sh
       - name: Check native addon library resolution policy
         run: bash tests/ci/check-addon-library-policy.sh
       - name: Check Bionic ELF ABI audit
@@ -152,6 +169,34 @@ jobs:
             exit 1
           fi
           echo "Pinned Termux image verified: $actual_digest"
+      - name: Build native addons independently in the pinned Bionic container
+        env:
+          TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
+        run: |
+          set -Eeuo pipefail
+          native_addon_work="${RUNNER_TEMP}/vscode-bionic-native-addon-build"
+          mkdir -p "$native_addon_work"
+          chmod 0777 "$native_addon_work"
+          SOURCE_COMMIT="$(git rev-parse HEAD)"
+          SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$SOURCE_COMMIT")"
+          TERMUX_PREFIX=/data/data/com.termux/files/usr
+          TERMUX_HOME=/data/data/com.termux/files/home
+          TERMUX_TMP="$TERMUX_PREFIX/tmp"
+          docker run --rm --platform linux/arm64 \
+            --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
+            --volume "${native_addon_work}:${TERMUX_TMP}/vscode-bionic-addon-build" \
+            "$TERMUX_IMAGE" \
+            bash -lc '
+              set -Eeuo pipefail
+              TERMUX_PREFIX="$1"
+              TERMUX_HOME="$2"
+              TERMUX_TMP="$3"
+              TERMUX_IMAGE="$4"
+              SOURCE_DATE_EPOCH="$5"
+              export PREFIX="$TERMUX_PREFIX" HOME="$TERMUX_HOME" TMPDIR="$TERMUX_TMP"
+              export TERMUX_IMAGE SOURCE_DATE_EPOCH
+              bash /workspace/ci/build-termux-native-addons.sh
+            ' _ "$TERMUX_PREFIX" "$TERMUX_HOME" "$TERMUX_TMP" "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH"
       - name: Build once in a clean pinned Termux container
         env:
           TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
@@ -180,7 +225,8 @@ jobs:
               SOURCE_DATE_EPOCH="$2"
               BIONIC_SOURCE_COMMIT="$3"
               BIONIC_SOURCE_WORKTREE_CLEAN="$4"
-              export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN
+              SERVER_RELEASE_VERSION="$5"
+              export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN SERVER_RELEASE_VERSION
               TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
               mkdir -p "$TERMUX_WORK/out"
               TMPDIR="$TERMUX_WORK/tmp" \
@@ -188,7 +234,7 @@ jobs:
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
                 bash /workspace/ci/assemble-termux-runtime.sh
-            ' _ "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH" "$SOURCE_COMMIT" true
+            ' _ "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH" "$SOURCE_COMMIT" true "${{ inputs.server_release_version || '1.148.0' }}"
       - name: Build independently a second time in a fresh container
         env:
           TERMUX_IMAGE: termux/termux-docker:aarch64@sha256:45aedb5a8c0a69fb21d43132c79e6ae4bcd9b4d857213453e98825878cc47d9a
@@ -217,7 +263,8 @@ jobs:
               SOURCE_DATE_EPOCH="$2"
               BIONIC_SOURCE_COMMIT="$3"
               BIONIC_SOURCE_WORKTREE_CLEAN="$4"
-              export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN
+              SERVER_RELEASE_VERSION="$5"
+              export TERMUX_IMAGE SOURCE_DATE_EPOCH BIONIC_SOURCE_COMMIT BIONIC_SOURCE_WORKTREE_CLEAN SERVER_RELEASE_VERSION
               TERMUX_WORK=/data/data/com.termux/files/usr/tmp/work
               mkdir -p "$TERMUX_WORK/out"
               TMPDIR="$TERMUX_WORK/tmp" \
@@ -225,7 +272,7 @@ jobs:
                 STAGE_ROOT="$TERMUX_WORK/build/stage" \
                 OUT_DIR="$TERMUX_WORK/out" \
                 bash /workspace/ci/assemble-termux-runtime.sh
-            ' _ "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH" "$SOURCE_COMMIT" true
+            ' _ "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH" "$SOURCE_COMMIT" true "${{ inputs.server_release_version || '1.148.0' }}"
       - name: Require bit-for-bit identical Debian packages and provenance
         run: |
           first_dir="${RUNNER_TEMP}/vscode-bionic-out/build-1/out"
@@ -243,6 +290,10 @@ jobs:
           cmp --silent "$first_dir/upgrade-test/$(basename "${first_upgrade[0]}").sha256" "$second_dir/upgrade-test/$(basename "${second_upgrade[0]}").sha256"
           cmp --silent "$first_dir/build-info.txt" "$second_dir/build-info.txt"
           cmp --silent "$first_dir/addon-output-hashes.json" "$second_dir/addon-output-hashes.json"
+          native_addon_report="${RUNNER_TEMP}/vscode-bionic-native-addon-build/addon-output-hashes.json"
+          test -s "$native_addon_report"
+          cmp --silent "$native_addon_report" "$first_dir/addon-output-hashes.json"
+          cmp --silent "$native_addon_report" "$second_dir/addon-output-hashes.json"
           cmp --silent "$first_dir/icu-symbol-report.txt" "$second_dir/icu-symbol-report.txt"
           cp "${first[0]}" "${RUNNER_TEMP}/vscode-bionic-out/release/"
           cp "${first[0]}.sha256" "${RUNNER_TEMP}/vscode-bionic-out/release/"

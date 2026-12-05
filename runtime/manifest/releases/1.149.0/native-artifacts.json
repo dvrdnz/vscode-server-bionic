@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "version": "1.149.0",
+    "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28"
+  },
+  "release_ready": false,
+  "release_gate": {
+    "blocking_dispositions": [
+      "unresolved",
+      "conditional"
+    ],
+    "unknown_artifacts_block": true,
+    "release_ready_reason": "The original 1.149.0 server archive SHA-256 is verified against the declared pin. The upstream inventory contains 25 ELF files with per-file hashes; the path set and architectures match the 1.148.0 baseline, 24 file hashes are byte-identical, and the Node executable has its separately pinned upstream hash and observed glibc interpreter. All four release-specific patch operations were applied to the verified original archive and their final target hashes and JavaScript syntax were verified. The original generic Copilot sandbox-certificate patch is retained as superseded because it has 0/1 matches in 1.149.0; the release-specific replacement patch is active. The 1.149.0 version-specific manifests are complete and validated. Native release readiness remains false: 1.149.0 Termux AArch64 assembly, Bionic replacement builds, two clean byte-identical builds, upstream signature-policy validation, kept-ELF ABI verification, and the required device-evidence gates have not yet been completed.",
+    "required_evidence": {
+      "termux_aarch64_assembly_completed": false,
+      "native_addon_output_hashes_pinned": true,
+      "two_clean_builds_byte_identical": false,
+      "termux_device_package_install_remove": false,
+      "runtime_smoke_device_validation": false,
+      "remote_ssh_device_validation": false,
+      "kerberos_negotiate_challenge": false,
+      "signature_policy_verified_against_upstream_bundle": false,
+      "remote_bootstrap_getconf_verified": false,
+      "large_workspace_watcher_verified": false,
+      "icu_compatibility_warning_resolved": false,
+      "kept_native_abi_verified": false,
+      "pty_lifecycle_device_verified": false,
+      "extension_installation_device_verified": false,
+      "package_upgrade_rollback_device_verified": false
+    }
+  },
+  "dispositions": {
+    "keep": "Retain after Bionic compatibility has been verified.",
+    "replace": "Replace the upstream artifact with a separately built Bionic artifact.",
+    "remove": "Remove only when the artifact is not selected or required on the target.",
+    "conditional": "Retain only under a verified platform or feature condition.",
+    "unresolved": "Evidence is incomplete; release must remain blocked."
+  },
+  "artifacts": [
+    {
+      "path": "node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-glibc",
+      "disposition": "replace",
+      "consumer": "VS Code Server Node runtime",
+      "replacement": {
+        "path": "runtime/bin/node",
+        "upstream_sha256": "8f9c2a55879e9705cb285b6cdd649d95df642c6720f052cb30f300d2677da99f"
+      },
+      "evidence": "Assembly stages Termux Node and replaces server/node with a symlink to the Bionic runtime.",
+      "upstream_sha256": "8f9c2a55879e9705cb285b6cdd649d95df642c6720f052cb30f300d2677da99f"
+    },
+    {
+      "path": "bin/copilot-shim/copilot",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "GitHub.copilot-chat CLI terminal integration",
+      "evidence": "Upstream extensions/copilot/dist/extension.js computes the Linux shim path as dirname(process.execPath)/bin/copilot-shim/copilot in sYo(); findNativeShim() selects it and updateCopilotCommand() contributes it as the copilot terminal command. An exact-source search found no other upstream source references to copilot-shim. The entire GitHub.copilot-chat extension is excluded by the Bionic Model 3 manifest. The ELF is AArch64 GNU/Linux with PT_INTERP /lib/ld-linux-aarch64.so.1, DT_NEEDED glibc libraries, and GLIBC symbol requirements through 2.28.",
+      "upstream_sha256": "cee685a4e038d5e27fc51bef4d2accad18e827178fb1185ef6d94379df60a412"
+    },
+    {
+      "path": "node_modules/vsda/build/Release/vsda.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-native",
+      "disposition": "replace",
+      "consumer": "VSDA Node addon",
+      "replacement": {
+        "path": "shared-addons/node_modules/vsda/build/Release/vsda.node",
+        "upstream_sha256": "3d96eb6f90b6ef9c954620daf74015e62f621ca6fa3cdec4135ac6b09ece5521"
+      },
+      "evidence": "Assembly builds the Rust VSDA addon and installs its Node addon into the server payload.",
+      "upstream_sha256": "3d96eb6f90b6ef9c954620daf74015e62f621ca6fa3cdec4135ac6b09ece5521"
+    },
+    {
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/prebuilds/linux-arm64/copilot-runtime",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "Microsoft Copilot SDK runtime resolver",
+      "evidence": "Resolver can select linux-arm64 after the linuxmusl-arm64 candidate; upstream ELF has GLIBC symbol requirements.",
+      "upstream_sha256": "a4d1f94335a4e4d0432797573e247915464cb4cacc0580ea2f88facc394704c7"
+    },
+    {
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/prebuilds/linux-arm64/runtime.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "Microsoft Copilot SDK runtime bundle",
+      "evidence": "Bundle materialization expects runtime.node; upstream ELF has GLIBC dependencies.",
+      "upstream_sha256": "add57e9ae3263d96cc8de217d564ca8a4876770fca3bb5820c92b3254129f14f"
+    },
+    {
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/ripgrep/bin/linux-x64/rg",
+      "format": "elf",
+      "arch": "x86_64",
+      "abi": "linux",
+      "disposition": "remove",
+      "consumer": "Microsoft Copilot SDK ripgrep resolver",
+      "evidence": "The package target is ARM64; this file is the x86-64 variant.",
+      "upstream_sha256": "193906679498de4d939345b937fa24e0e69a03c244bd70c859f5e41232713f21"
+    },
+    {
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/ripgrep/bin/linux-arm64/rg",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "static-musl",
+      "disposition": "keep",
+      "consumer": "Microsoft Copilot SDK ripgrep resolver",
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda and the policy engine re-verifies both the digest and the static classification on every build. Device-level invocation of this tool remains unverified.",
+      "upstream_sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
+    },
+    {
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep",
+      "format": "elf",
+      "arch": "x86_64",
+      "abi": "linux",
+      "disposition": "remove",
+      "consumer": "Microsoft Copilot SDK tgrep resolver",
+      "evidence": "Assembly already removes this exact x86-64 binary after checking its ELF machine type.",
+      "upstream_sha256": "101ed61e1759894565e437497a9195e19e23968ffe0ca9967bdc2bdc7722508f"
+    },
+    {
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-arm64/tgrep",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "static-musl",
+      "disposition": "keep",
+      "consumer": "Microsoft Copilot SDK tgrep resolver",
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 5b8a1bba33cd3df0a72202c0d2ac9f46c29edeff06b7155694f2afd6a30d39bb and the policy engine re-verifies both the digest and the static classification on every build. Device-level invocation of this tool remains unverified.",
+      "upstream_sha256": "5b8a1bba33cd3df0a72202c0d2ac9f46c29edeff06b7155694f2afd6a30d39bb"
+    },
+    {
+      "path": "node_modules/node-pty/build/Release/pty.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-native",
+      "disposition": "replace",
+      "consumer": "VS Code PTY Host",
+      "replacement": {
+        "path": "shared-addons/node_modules/node-pty/build/Release/pty.node",
+        "upstream_sha256": "bb2775d227f33ff325bc4e4cd68ad5fa883c1967ddd2e84afa9ac5756bee9e7c"
+      },
+      "evidence": "Assembly builds and installs the pinned node-pty addon.",
+      "upstream_sha256": "bb2775d227f33ff325bc4e4cd68ad5fa883c1967ddd2e84afa9ac5756bee9e7c"
+    },
+    {
+      "path": "node_modules/kerberos/build/Release/kerberos.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "bionic",
+      "disposition": "replace",
+      "consumer": "Kerberos proxy authentication",
+      "evidence": "The pinned kerberos 2.1.1 source is built for Termux AArch64 in link mode; assembly replaces this upstream GLIBC artifact before replacement verification. Bionic output hash is learned from the build and remains pending in addons.json.",
+      "replacement": {
+        "path": "shared-addons/node_modules/kerberos/build/Release/kerberos.node",
+        "upstream_sha256": "c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368"
+      },
+      "upstream_sha256": "c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368"
+    },
+    {
+      "path": "node_modules/kerberos/build/Release/obj.target/kerberos.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "Node-gyp intermediate build output; not a runtime load target",
+      "evidence": "The file is byte-identical to build/Release/kerberos.node (SHA-256 c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368). The package entry point loads the addon through bindings('kerberos'), which resolves the Release artifact. No runtime consumer of obj.target was identified.",
+      "upstream_sha256": "c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368"
+    },
+    {
+      "path": "node_modules/@parcel/watcher/build/Release/watcher.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-native",
+      "disposition": "replace",
+      "consumer": "VS Code file watcher",
+      "replacement": {
+        "path": "shared-addons/node_modules/@parcel/watcher/build/Release/watcher.node",
+        "upstream_sha256": "ad3e0571aedae4c3e29e3d384e3d0d26e23584ddce1881c0656317a9aa81fbdc"
+      },
+      "evidence": "Assembly builds and installs the pinned Bionic watcher addon.",
+      "upstream_sha256": "ad3e0571aedae4c3e29e3d384e3d0d26e23584ddce1881c0656317a9aa81fbdc"
+    },
+    {
+      "path": "node_modules/@vscode/vsce-sign/bin/vsce-sign",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "No Bionic consumer: the compiled server downloadExtension method forces the verification flag false before calling ExtensionsDownloader",
+      "evidence": "The Bionic signature policy sets the exact local verification flag to false immediately before ExtensionsDownloader.download() and before the later rejection branch reuses that flag. This is independent of the client-side extensions.verifySignature setting. The package is removed only after the compiled call-site patch is verified; the upstream ELF is therefore neither loaded nor invoked.",
+      "upstream_sha256": "5cb97751047ac46976f5b9afea7ef2e32e967e5da0b150e48ce003a35491e4a0"
+    },
+    {
+      "path": "node_modules/@vscode/sandbox-runtime/vendor/seccomp/x64/apply-seccomp",
+      "format": "elf",
+      "arch": "x86_64",
+      "abi": "linux",
+      "disposition": "remove",
+      "consumer": "Sandbox Runtime seccomp helper",
+      "evidence": "ARM64 resolver selects the arm64 directory; upstream archive contains only the x64 helper.",
+      "upstream_sha256": "c3c42b6b79d7298ef6fdadb36955350a7fe8ef1a1cfa900b7346191a6dada86f"
+    },
+    {
+      "path": "node_modules/@vscode/ripgrep-universal/bin/linux-arm64/rg",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "static-musl",
+      "disposition": "keep",
+      "consumer": "VS Code ripgrep",
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda and the policy engine re-verifies both the digest and the static classification on every build. Device-level invocation of this tool remains unverified.",
+      "upstream_sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
+    },
+    {
+      "path": "node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-native",
+      "disposition": "replace",
+      "consumer": "VS Code native watchdog",
+      "replacement": {
+        "path": "shared-addons/node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
+        "upstream_sha256": "d12bd7b784fe7f1eb2097dc48269196d3b840483932c1ca5820769b8dc49e04e"
+      },
+      "evidence": "Assembly builds and installs the pinned Bionic watchdog addon.",
+      "upstream_sha256": "d12bd7b784fe7f1eb2097dc48269196d3b840483932c1ca5820769b8dc49e04e"
+    },
+    {
+      "path": "node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-native",
+      "disposition": "replace",
+      "consumer": "VS Code SQLite",
+      "replacement": {
+        "path": "shared-addons/node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
+        "upstream_sha256": "5e9c1c6cbe7d4a4b0405e98a97dcc879a92c7cd3907ed9b72819c20f0733d54b"
+      },
+      "evidence": "Assembly builds and installs the pinned Bionic SQLite addon.",
+      "upstream_sha256": "5e9c1c6cbe7d4a4b0405e98a97dcc879a92c7cd3907ed9b72819c20f0733d54b"
+    },
+    {
+      "path": "node_modules/@vscode/deviceid/build/Release/windows.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "Windows-only device identity provider",
+      "evidence": "The upstream consumer at node_modules/@vscode/deviceid/dist/storage.js requires windows.node only when process.platform === 'win32' (lines 33-35). The Linux path uses file-based storage (lines 42-52 and 57-66). Therefore this binary is not selected by the Linux target runtime.",
+      "upstream_sha256": "e50d33c56223a3691b2e47bb7bd30f7af424add3306199777adf98cf60822f5f"
+    },
+    {
+      "path": "node_modules/@vscode/spdlog/build/Release/spdlog.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "upstream-native",
+      "disposition": "replace",
+      "consumer": "VS Code logging",
+      "replacement": {
+        "path": "shared-addons/node_modules/@vscode/spdlog/build/Release/spdlog.node",
+        "upstream_sha256": "12bfaec318108ade74b7b3e36c4fecaf47b055fe7c40a03f667c7aa3f6662013"
+      },
+      "evidence": "Assembly builds and installs the pinned Bionic spdlog addon.",
+      "upstream_sha256": "12bfaec318108ade74b7b3e36c4fecaf47b055fe7c40a03f667c7aa3f6662013"
+    },
+    {
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/prebuilds/linux-arm64/runtime.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "GitHub Copilot Extension SDK",
+      "evidence": "The complete GitHub.copilot-chat extension is removed by runtime/manifest/bionic-extension-exclusions.json before native artifact inventory; no GitHub Copilot SDK or CLI consumer is shipped in the Model 3 Bionic profile.",
+      "upstream_sha256": "6dad14c5492d18076f1052e789a21bb94a11cbd5dad9d7206ceabba504047fe5"
+    },
+    {
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/prebuilds/linux-arm64/cli-native.node",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "glibc",
+      "disposition": "remove",
+      "consumer": "GitHub Copilot Extension native CLI",
+      "evidence": "The complete GitHub.copilot-chat extension is removed by runtime/manifest/bionic-extension-exclusions.json before native artifact inventory; no GitHub Copilot SDK or CLI consumer is shipped in the Model 3 Bionic profile.",
+      "upstream_sha256": "de5a9ec56622affeae21fa4f2a65b8da06774aef5a599034bc2982d51ee52bb8"
+    },
+    {
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/ripgrep/bin/linux-arm64/rg",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "static-musl",
+      "disposition": "remove",
+      "consumer": "GitHub Copilot Extension SDK ripgrep",
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda and the policy engine re-verifies both the digest and the static classification on every build. Removed together with the excluded GitHub Copilot Extension SDK ripgrep tree.",
+      "upstream_sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
+    },
+    {
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/tgrep/bin/linux-arm64/tgrep",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "static-musl",
+      "disposition": "remove",
+      "consumer": "GitHub Copilot Extension SDK tgrep",
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642 and the policy engine re-verifies both the digest and the static classification on every build. Removed together with the excluded GitHub Copilot Extension SDK tgrep tree.",
+      "upstream_sha256": "ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642"
+    },
+    {
+      "path": "extensions/copilot/node_modules/@github/copilot/tgrep/bin/linux-arm64/tgrep",
+      "format": "elf",
+      "arch": "aarch64",
+      "abi": "static-musl",
+      "disposition": "remove",
+      "consumer": "GitHub Copilot Extension tgrep",
+      "evidence": "Statically linked against musl: the ELF has no PT_INTERP segment, no DT_NEEDED entry and no GLIBC_ symbol version, so it depends on no C library and executes unchanged on Bionic. The upstream file is pinned by SHA-256 ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642 and the policy engine re-verifies both the digest and the static classification on every build. Removed together with the excluded GitHub Copilot Extension tgrep tree.",
+      "upstream_sha256": "ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642"
+    }
+  ],
+  "upstream_evidence": {
+    "file": "runtime/manifest/releases/1.149.0/upstream-evidence.json",
+    "sha256": "edcb36ac4b1a98a7f6763b48e52e2e40b0c8f9e9c7c16837c4c8993ebe79bb6a",
+    "elf_inventory_count": 25
+  }
+}

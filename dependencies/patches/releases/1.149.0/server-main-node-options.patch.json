@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "server-main-node-options",
+  "target": {
+    "product": "VS Code Server",
+    "version": "1.149.0",
+    "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28"
+  },
+  "target_file": "out/server-main.js",
+  "operation": "exact_byte_replacement",
+  "base_provenance": "verified_upstream",
+  "expected_source_sha256": "40672aed85938bae6f663e1b3f05c43ba94cc605545bd4ec4fd409cd540db500",
+  "expected_result_sha256": "ab5f11781095e7ee4fbf9721fe2522330d950a77e4224a2e5c5162e92faf708e",
+  "expected_occurrences": 1,
+  "find": "\"DEBUG\",\"NODE_OPTIONS\",\"VSCODE_NODE_OPTIONS\"",
+  "replace": "\"DEBUG\",\"VSCODE_NODE_OPTIONS\""
+}

@@ -2,8 +2,18 @@
 set -eu
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 ROOT="$PREFIX/lib/vscode-server-bionic"
-COMMIT="@SERVER_COMMIT@"
+DEFAULT_COMMIT="@SERVER_COMMIT@"
+SERVER_COMMITS="@SERVER_COMMITS@"
+COMMIT="${VSCODE_SERVER_COMMIT:-$DEFAULT_COMMIT}"
+SUPPORTED=0
+for supported_commit in $SERVER_COMMITS; do
+  [ "$COMMIT" != "$supported_commit" ] || SUPPORTED=1
+done
+[ "$SUPPORTED" -eq 1 ] || {
+  echo "code-server-bionic: unsupported VSCODE_SERVER_COMMIT: $COMMIT" >&2
+  exit 2
+}
 SERVERROOT="$ROOT/.vscode-server/bin/$COMMIT"
-[ -x "$SERVERROOT/node" ] || { echo "code-server-bionic: Bionic Node launcher missing; reinstall package" >&2; exit 127; }
-[ -f "$SERVERROOT/out/server-main.js" ] || { echo "code-server-bionic: server payload missing; reinstall package" >&2; exit 127; }
+[ -x "$SERVERROOT/node" ] || { echo "code-server-bionic: Bionic Node launcher missing for $COMMIT; reinstall package" >&2; exit 127; }
+[ -f "$SERVERROOT/out/server-main.js" ] || { echo "code-server-bionic: server payload missing for $COMMIT; reinstall package" >&2; exit 127; }
 exec "$SERVERROOT/node" "$SERVERROOT/out/server-main.js" "$@"

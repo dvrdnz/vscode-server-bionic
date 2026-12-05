@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Functional test for the Termux package pin preflight in
-# ci/assemble-termux-runtime.sh. The preflight runs before the installation
+# Functional test for the shared Termux package pin preflight in
+# ci/termux-toolchain-bootstrap.sh. The preflight runs before installation
 # and has to fail closed when a pinned package version is no longer published
 # in the pinned repository, so that a stale pin produces a named error instead
 # of an opaque package-manager failure halfway through the build. The pinned
@@ -11,6 +11,7 @@ set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 ASSEMBLY="$ROOT/ci/assemble-termux-runtime.sh"
+BOOTSTRAP="$ROOT/ci/termux-toolchain-bootstrap.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -24,31 +25,29 @@ extract_function() {
     $0 == name "() {" { inside = 1 }
     inside { print }
     inside && $0 == "}" { exit }
-  ' "$ASSEMBLY"
+  ' "$BOOTSTRAP"
 }
 
-for name in termux_candidate_version termux_published_versions require_termux_published; do
+for name in vscode_bionic_termux_candidate_version vscode_bionic_termux_published_versions vscode_bionic_require_termux_published; do
   if [[ -z "$(extract_function "$name")" ]]; then
-    failed "the assembly script does not define $name()"
+    failed "the shared bootstrap does not define $name()"
   fi
 done
 (( failures == 0 )) || exit 1
 
 {
-  extract_function termux_candidate_version
-  extract_function termux_published_versions
-  extract_function require_termux_published
+  extract_function vscode_bionic_termux_candidate_version
+  extract_function vscode_bionic_termux_published_versions
+  extract_function vscode_bionic_require_termux_published
 } > "$TMP/preflight.sh"
 
-if grep -Eq '^[[:space:]]*return[[:space:]]' "$TMP/preflight.sh"; then
-  failed 'the extracted preflight helpers must not contain a stray return'
-fi
-
+# The shared helpers are functions: returning nonzero allows both build paths
+# to handle a stale package pin without embedding caller-specific fail() logic.
 # A stand-in for apt-cache that emulates the Termux repository layout:
 # "apt-cache policy" reports the candidate, "apt-cache madison" lists every
 # published version. The version table mirrors the pinned Termux index and
-# reproduces the drift that the repository actually published: nodejs-lts has
-# a newer candidate than the pinned version, which still is published.
+# reproduces the package-index drift: Node 24.22.3 is no longer published,
+# while the other pinned package versions remain available.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/apt-cache" <<'FAKE'
 #!/usr/bin/env bash
@@ -88,7 +87,7 @@ FAKE
 chmod +x "$TMP/bin/apt-cache"
 
 cat > "$TMP/table" <<'TABLE'
-nodejs-lts|24.23.0,24.22.3
+nodejs-lts|24.23.0
 libicu|79.1
 npm|12.2.3
 krb5|1.22.3
@@ -129,26 +128,23 @@ expect_output() {
   return 0
 }
 
-# The pinned version is published but no longer the repository candidate. The
-# preflight has to accept it, because the packaged runtime carries the pinned
-# Node binary itself and the device evidence was collected with it.
-expect_status 'a published pin below the repository candidate is accepted' 0 \
-  'require_termux_published nodejs-lts 24.22.3'
-expect_status 'the repository candidate itself is accepted' 0 \
-  'require_termux_published nodejs-lts 24.23.0'
-expect_status 'a pin that is no longer published is rejected' 42 \
-  'require_termux_published nodejs-lts 24.99.0'
+# The historical Node package is intentionally absent from the current APT
+# index. Its installation is tested through the checksummed runtime .deb path
+# in check-shared-termux-toolchain-bootstrap.sh, not through this APT preflight.
+expect_status 'the current Node repository candidate is visible' 0 \
+  'vscode_bionic_require_termux_published nodejs-lts 24.23.0'
+expect_status 'the removed historical Node package is rejected by APT preflight' 1 \
+  'vscode_bionic_require_termux_published nodejs-lts 24.22.3'
 expect_output 'not published in the pinned repository'
 expect_output 'candidate: 24.23.0'
-expect_output 'published: 24.23.0 24.22.3'
-expect_output 'update the pin in ci/toolchain.lock.json'
+expect_output 'published: 24.23.0'
 
 expect_status 'the pinned Rust standard library is accepted' 0 \
-  'require_termux_published rust-std-aarch64-linux-android 1.100.1'
+  'vscode_bionic_require_termux_published rust-std-aarch64-linux-android 1.100.1'
 expect_status 'a published but not installed version is available' 0 \
-  'require_termux_published rust-std-aarch64-linux-android 1.100.0-1'
-expect_status 'an unpublished version is rejected' 42 \
-  'require_termux_published rust-std-aarch64-linux-android 1.100.0'
+  'vscode_bionic_require_termux_published rust-std-aarch64-linux-android 1.100.0-1'
+expect_status 'an unpublished version is rejected' 1 \
+  'vscode_bionic_require_termux_published rust-std-aarch64-linux-android 1.100.0'
 expect_output 'not published in the pinned repository'
 expect_output 'candidate: 1.100.1'
 
@@ -172,34 +168,36 @@ else
 fi
 
 expect_status 'the pinned getconf version is available' 0 \
-  'require_termux_published getconf 0.6-1'
+  'vscode_bionic_require_termux_published getconf 0.6-1'
 expect_status 'an older published version of a short package name is available' 0 \
-  'require_termux_published getconf 0.5-1'
-expect_status 'an unpublished version of a short package name is rejected' 42 \
-  'require_termux_published getconf 0.9-9'
-expect_status 'an unknown package has no candidate' 42 \
-  'require_termux_published no-such-package 1.0'
+  'vscode_bionic_require_termux_published getconf 0.5-1'
+expect_status 'an unpublished version of a short package name is rejected' 1 \
+  'vscode_bionic_require_termux_published getconf 0.9-9'
+expect_status 'an unknown package has no candidate' 1 \
+  'vscode_bionic_require_termux_published no-such-package 1.0'
 expect_output 'candidate: none'
 
-# The assembly script must apply the preflight to every pinned package.
-for package in nodejs-lts libicu npm krb5 rust-std-aarch64-linux-android getconf; do
-  grep -Fq "require_termux_published $package " "$ASSEMBLY" || \
-    failed "the assembly script does not check the published version of $package"
+# Shared pins are resolved and installed by the helper. getconf is passed by
+# assembly as an optional extra pin and remains absent from the standalone path.
+for package in libicu npm krb5 rust-std-aarch64-linux-android; do
+  grep -Fq "\"$package=\$VSCODE_BIONIC_" "$BOOTSTRAP" || \
+    failed "the shared bootstrap does not install the pinned version of $package"
 done
-# The pinned version must also be requested at the installation. Without the
-# version constraint apt installs the repository candidate, and the toolchain
-# version check then fails on a version the lock never pinned.
-for pair in 'nodejs-lts:preflight_node' 'libicu:preflight_icu' 'npm:preflight_npm' 'krb5:preflight_krb5'; do
-  package="${pair%%:*}"
-  variable="${pair##*:}"
-  grep -Fq "\"$package=\$$variable\"" "$ASSEMBLY" || \
-    failed "the assembly script does not request the pinned version of $package"
-done
-# The preflight must not demand the repository candidate again: the pinned
-# runtime is the one the device evidence was collected with.
-if grep -Fq 'require_termux_candidate' "$ASSEMBLY"; then
-  failed 'the assembly script still rejects a published pin that is not the repository candidate'
+grep -Fq 'nodejs-lts' "$BOOTSTRAP" || failed 'the shared bootstrap lost the pinned Node package identity'
+grep -Fq 'package_sha256' "$BOOTSTRAP" || failed 'the shared bootstrap does not verify the Node package SHA-256'
+grep -Fq '"getconf=$GETCONF_VERSION"' "$ASSEMBLY" || \
+  failed 'the assembly script does not pass its exact getconf package pin to the shared bootstrap'
+if grep -Fq 'require_termux_candidate' "$BOOTSTRAP"; then
+  failed 'the shared bootstrap still rejects a published pin that is not the repository candidate'
 fi
+# The shared preflight must run after index update and before the single APT
+# installation transaction.
+preflight_line="$(grep -nF 'vscode_bionic_require_termux_published "$package" "$version"' "$BOOTSTRAP" | cut -d: -f1)"
+pkg_update_line="$(grep -nF 'apt-get update' "$BOOTSTRAP" | cut -d: -f1)"
+pkg_install_line="$(grep -nF 'apt-get install -y --allow-downgrades "$node_deb"' "$BOOTSTRAP" | cut -d: -f1)"
+[[ -n "$preflight_line" && -n "$pkg_update_line" && -n "$pkg_install_line" ]] &&
+  [[ "$pkg_update_line" -lt "$preflight_line" && "$preflight_line" -lt "$pkg_install_line" ]] || \
+  failed 'the package pin preflight must run after the index update and before the installation'
 
 if (( failures > 0 )); then
   printf 'FAIL: %d package pin preflight check(s) failed\n' "$failures" >&2

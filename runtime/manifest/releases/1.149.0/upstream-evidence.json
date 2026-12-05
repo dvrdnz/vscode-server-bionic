@@ -1,0 +1,3365 @@
+{
+  "addon_package_metadata": {
+    "@parcel/watcher": {
+      "package_json_sha256": "287b0a3346201d109888d06361d94c1284e8aba7251459a3edcbb3c503adb7ba",
+      "version": "2.5.6"
+    },
+    "@vscode/native-watchdog": {
+      "package_json_sha256": "494783a071366110c3ee9de4c8fc5a44e5f1bcad765e65c1779bc76477a9b304",
+      "version": "1.4.6"
+    },
+    "@vscode/spdlog": {
+      "package_json_sha256": "9c5182a41fe9287f92469e6de69d3633f061895b8591e6f7dffe273749c1a23a",
+      "version": "0.15.8"
+    },
+    "@vscode/sqlite3": {
+      "package_json_sha256": "5242b530769028cafcec857815ef783a4b310ce157572231730498057895a008",
+      "version": "5.1.12-vscode"
+    },
+    "kerberos": {
+      "package_json_sha256": "a5638fa35af02cee8d73f14b8a6444dd7fd680fbad92d383300fddf0c0a0d897",
+      "version": "2.1.1"
+    },
+    "node-pty": {
+      "package_json_sha256": "426bf5fa25d9c3b86fa8db19d1043f12ea40635dd44fa6137554585b28e6bbbc",
+      "version": "1.2.0-beta.18"
+    },
+    "vsda": {
+      "package_json_sha256": "bdb9de84b68ca95527634c72e436f76f15ef5ea680151f43aaf4a8747cc667cc",
+      "version": "1.4.4"
+    }
+  },
+  "copilot_extension": {
+    "name": "copilot-chat",
+    "package_json_sha256": "4ce6beb63d945f5c8c245ad43fa0d81027736482cc18cafd5a3082dc6f881a0c",
+    "publisher": "GitHub",
+    "version": "0.77.0"
+  },
+  "elf_inventory": [
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 5,
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "path": "bin/copilot-shim/copilot",
+      "sha256": "cee685a4e038d5e27fc51bef4d2accad18e827178fb1185ef6d94379df60a412"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 4,
+      "interpreter": null,
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/prebuilds/linux-arm64/cli-native.node",
+      "sha256": "de5a9ec56622affeae21fa4f2a65b8da06774aef5a599034bc2982d51ee52bb8"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/prebuilds/linux-arm64/runtime.node",
+      "sha256": "6dad14c5492d18076f1052e789a21bb94a11cbd5dad9d7206ceabba504047fe5"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/ripgrep/bin/linux-arm64/rg",
+      "sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "extensions/copilot/node_modules/@github/copilot/sdk/tgrep/bin/linux-arm64/tgrep",
+      "sha256": "ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "extensions/copilot/node_modules/@github/copilot/tgrep/bin/linux-arm64/tgrep",
+      "sha256": "ad1eaa9883d618580ab96dadd733f60cc60eab1ba815a5471ce2ae16b738a642"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 7,
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "path": "node",
+      "sha256": "8f9c2a55879e9705cb285b6cdd649d95df642c6720f052cb30f300d2677da99f"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 3,
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/prebuilds/linux-arm64/copilot-runtime",
+      "sha256": "a4d1f94335a4e4d0432797573e247915464cb4cacc0580ea2f88facc394704c7"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/prebuilds/linux-arm64/runtime.node",
+      "sha256": "add57e9ae3263d96cc8de217d564ca8a4876770fca3bb5820c92b3254129f14f"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/ripgrep/bin/linux-arm64/rg",
+      "sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
+    },
+    {
+      "arch": "x86_64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/ripgrep/bin/linux-x64/rg",
+      "sha256": "193906679498de4d939345b937fa24e0e69a03c244bd70c859f5e41232713f21"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-arm64/tgrep",
+      "sha256": "5b8a1bba33cd3df0a72202c0d2ac9f46c29edeff06b7155694f2afd6a30d39bb"
+    },
+    {
+      "arch": "x86_64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "node_modules/@microsoft/copilot-sdk-linux-arm64/tgrep/bin/linux-x64/tgrep",
+      "sha256": "101ed61e1759894565e437497a9195e19e23968ffe0ca9967bdc2bdc7722508f"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/@parcel/watcher/build/Release/watcher.node",
+      "sha256": "ad3e0571aedae4c3e29e3d384e3d0d26e23584ddce1881c0656317a9aa81fbdc"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 5,
+      "interpreter": null,
+      "path": "node_modules/@vscode/deviceid/build/Release/windows.node",
+      "sha256": "e50d33c56223a3691b2e47bb7bd30f7af424add3306199777adf98cf60822f5f"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/@vscode/native-watchdog/build/Release/watchdog.node",
+      "sha256": "d12bd7b784fe7f1eb2097dc48269196d3b840483932c1ca5820769b8dc49e04e"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "node_modules/@vscode/ripgrep-universal/bin/linux-arm64/rg",
+      "sha256": "e152ea689d6e8420357e592f0d8253b96476c164118ca3e6e13074fa1705ddda"
+    },
+    {
+      "arch": "x86_64",
+      "dynamic_needed_count": 0,
+      "interpreter": null,
+      "path": "node_modules/@vscode/sandbox-runtime/vendor/seccomp/x64/apply-seccomp",
+      "sha256": "c3c42b6b79d7298ef6fdadb36955350a7fe8ef1a1cfa900b7346191a6dada86f"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/@vscode/spdlog/build/Release/spdlog.node",
+      "sha256": "12bfaec318108ade74b7b3e36c4fecaf47b055fe7c40a03f667c7aa3f6662013"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/@vscode/sqlite3/build/Release/vscode-sqlite3.node",
+      "sha256": "5e9c1c6cbe7d4a4b0405e98a97dcc879a92c7cd3907ed9b72819c20f0733d54b"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 8,
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "path": "node_modules/@vscode/vsce-sign/bin/vsce-sign",
+      "sha256": "5cb97751047ac46976f5b9afea7ef2e32e967e5da0b150e48ce003a35491e4a0"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/kerberos/build/Release/kerberos.node",
+      "sha256": "c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/kerberos/build/Release/obj.target/kerberos.node",
+      "sha256": "c9c7b3e5ea999944b13c2c2d5d7f0854fb6c7b31c8ce15dff21fe0bf06477368"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 7,
+      "interpreter": null,
+      "path": "node_modules/node-pty/build/Release/pty.node",
+      "sha256": "bb2775d227f33ff325bc4e4cd68ad5fa883c1967ddd2e84afa9ac5756bee9e7c"
+    },
+    {
+      "arch": "aarch64",
+      "dynamic_needed_count": 6,
+      "interpreter": null,
+      "path": "node_modules/vsda/build/Release/vsda.node",
+      "sha256": "3d96eb6f90b6ef9c954620daf74015e62f621ca6fa3cdec4135ac6b09ece5521"
+    }
+  ],
+  "elf_inventory_count": 25,
+  "notes": [
+    "Read-only inspection; no server or repository file was modified.",
+    "Patch transformations were applied in memory only, in manifest order.",
+    "The original upstream archive hash is compared only when --archive is supplied."
+  ],
+  "patch_chains": [
+    {
+      "descriptor_path": "dependencies/patches/server-main-node-options.patch.json",
+      "descriptor_sha256": "f8660ef005e1ac2f7fc2a8cb4a72eaec9b69241ac36f8cc88ff695b2b26a4415",
+      "expected_occurrences": 1,
+      "find_occurrences": 1,
+      "id": "server-main-node-options",
+      "observed_result_sha256": "ab5f11781095e7ee4fbf9721fe2522330d950a77e4224a2e5c5162e92faf708e",
+      "observed_source_sha256": "40672aed85938bae6f663e1b3f05c43ba94cc605545bd4ec4fd409cd540db500",
+      "status": "applicable_in_memory",
+      "target_file": "out/server-main.js"
+    },
+    {
+      "descriptor_path": "dependencies/patches/extension-host-node-options.patch.json",
+      "descriptor_sha256": "e25cd89dc973fa6971fc8d6df08890681f62ac5504e1883fa4088f766e90c705",
+      "expected_occurrences": 1,
+      "find_occurrences": 1,
+      "id": "extension-host-node-options",
+      "observed_result_sha256": "676419a23749941ac5e8438dc45b2b323bab6a9c09e952b911eb158cf3fc0fcd",
+      "observed_source_sha256": "3d83b6af583c9ea155e0ba7d0e6a66c12e04473aad194efddbb0d5fe80e39863",
+      "status": "applicable_in_memory",
+      "target_file": "out/vs/workbench/api/node/extensionHostProcess.js"
+    },
+    {
+      "descriptor_path": "dependencies/patches/bionic-disable-agent-host.patch.json",
+      "descriptor_sha256": "5813d2a6fc53140bbded745e55997d8ad4f956b227fd4e21fbe915f831dae277",
+      "expected_occurrences": 1,
+      "find_occurrences": 1,
+      "id": "bionic-disable-agent-host",
+      "observed_result_sha256": "b08fa2b2f3f53709081a931ec073400512c49bd75b7c40b33456e2c9de688b38",
+      "observed_source_sha256": "ab5f11781095e7ee4fbf9721fe2522330d950a77e4224a2e5c5162e92faf708e",
+      "status": "applicable_in_memory",
+      "target_file": "out/server-main.js"
+    },
+    {
+      "descriptor_path": "dependencies/patches/bionic-disable-copilot-sandbox-certificate-commands.patch.json",
+      "descriptor_sha256": "3e47f0f7d3d1efcfa8b0445ffc2d9e061f0f7e84171f175b5f8c65d24e2a27a6",
+      "expected_occurrences": 1,
+      "find_occurrences": 0,
+      "id": "bionic-disable-copilot-sandbox-certificate-commands",
+      "observed_result_sha256": null,
+      "observed_source_sha256": "b08fa2b2f3f53709081a931ec073400512c49bd75b7c40b33456e2c9de688b38",
+      "status": "match_count_mismatch",
+      "target_file": "out/server-main.js"
+    }
+  ],
+  "release": {
+    "archive": {
+      "declared_archive_sha256": "49d19a5ba3fccfa1803e9da7d7852f7cb8db6c5dd0ca7fbfcd5ac862bd6f8de6",
+      "observed_archive_sha256": "49d19a5ba3fccfa1803e9da7d7852f7cb8db6c5dd0ca7fbfcd5ac862bd6f8de6",
+      "status": "match"
+    },
+    "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+    "version": "1.149.0"
+  },
+  "schema_version": 1,
+  "server_package": {
+    "native_build": {
+      "buildFromSource": true,
+      "disturl": "https://nodejs.org/dist",
+      "forceProcessConfig": true,
+      "msBuildId": "504318",
+      "runtime": "node",
+      "target": "24.22.3"
+    },
+    "product": {
+      "agentSdks": {
+        "claude": {
+          "urlTemplate": "https://main.vscode-cdn.net/agent-sdk/claude/0.3.304/{sdkTarget}.tgz",
+          "version": "0.3.304"
+        },
+        "codex": {
+          "urlTemplate": "https://main.vscode-cdn.net/agent-sdk/codex/0.170.0/{sdkTarget}.tgz",
+          "version": "0.170.0"
+        }
+      },
+      "aiConfig": {
+        "ariaKey": "5bbf946d11a54f6783919c455abaddaf-fd62977b-c92d-4714-a45d-649d06980372-7168"
+      },
+      "aiGeneratedWorkspaceTrust": {
+        "checkboxText": "Trust the contents of all files in this workspace",
+        "dontTrustOption": "No, I don't trust the contents",
+        "startupTrustRequestLearnMore": "If you don't trust the contents of the files generated by GitHub Copilot, we recommend continuing in restricted mode. See [our docs](https://aka.ms/vscode-workspace-trust) to learn more. ",
+        "title": "This workspace was generated by GitHub Copilot",
+        "trustOption": "Yes, I trust the contents"
+      },
+      "appCenter": {
+        "darwin": "appcenter://code?aid=860d6632-f65b-490b-85a8-3e72944f7774",
+        "darwin-arm64": "appcenter://code?aid=be71415d-3893-4ae5-b453-e537b9668a10",
+        "darwin-universal": "appcenter://code?aid=de75e3cc-e22f-4f42-a03f-1409c21d8af8",
+        "linux-x64": "appcenter://code?aid=fba07a4d-84bd-4fc8-a125-9640fc8ce171",
+        "win32-arm64": "appcenter://code?aid=3712d786-7cc8-4f11-8b08-cc12eab6d4f7",
+        "win32-x64": "appcenter://code?aid=a4e3233c-699c-46ec-b4f4-9c2a77254662"
+      },
+      "applicationName": "code",
+      "auth": {
+        "clientId": "aebc6443-996d-45c2-90f0-388ff96faa56",
+        "loginUrl": "https://login.microsoftonline.com/common/oauth2/authorize",
+        "redirectUrl": "https://vscode-redirect.azurewebsites.net/",
+        "tokenUrl": "https://login.microsoftonline.com/common/oauth2/token"
+      },
+      "authClientIdMetadataUrl": "https://vscode.dev/oauth/client-metadata.json",
+      "builtInExtensions": [
+        {
+          "metadata": {
+            "id": "99cb0b7f-7354-4278-b8da-6cc79972169d",
+            "publisherDisplayName": "Microsoft",
+            "publisherId": {
+              "displayName": "Microsoft",
+              "flags": "verified",
+              "publisherId": "5f5636e7-69ed-4afe-b5d6-8d231fb3d3ee",
+              "publisherName": "ms-vscode"
+            }
+          },
+          "name": "ms-vscode.js-debug-companion",
+          "repo": "https://github.com/microsoft/vscode-js-debug-companion",
+          "sha256": "7380a890787452f14b2db7835dfa94de538caf358ebc263f9d46dd68ac52de93",
+          "version": "1.1.3"
+        },
+        {
+          "metadata": {
+            "id": "25629058-ddac-4e17-abba-74678e126c5d",
+            "publisherDisplayName": "Microsoft",
+            "publisherId": {
+              "displayName": "Microsoft",
+              "flags": "verified",
+              "publisherId": "5f5636e7-69ed-4afe-b5d6-8d231fb3d3ee",
+              "publisherName": "ms-vscode"
+            }
+          },
+          "name": "ms-vscode.js-debug",
+          "repo": "https://github.com/microsoft/vscode-js-debug",
+          "sha256": "7accf7857ea4f4717b6211a2b75f5b434faf477033203a8919b6d26b6abc1897",
+          "version": "1.140.1"
+        },
+        {
+          "metadata": {
+            "id": "7e52b41b-71ad-457b-ab7e-0620f1fc4feb",
+            "publisherDisplayName": "Microsoft",
+            "publisherId": {
+              "displayName": "Microsoft",
+              "flags": "verified",
+              "publisherId": "5f5636e7-69ed-4afe-b5d6-8d231fb3d3ee",
+              "publisherName": "ms-vscode"
+            }
+          },
+          "name": "ms-vscode.vscode-js-profile-table",
+          "repo": "https://github.com/microsoft/vscode-js-profile-visualizer",
+          "sha256": "a962a1e6a3baf74c9354b7f47fa96e6d6f0423a63bff55d7f976b6134a748ae9",
+          "version": "1.0.11"
+        },
+        {
+          "metadata": {
+            "id": "7d881d23-233c-448d-9700-cf11a0de79c2",
+            "publisherDisplayName": "Microsoft",
+            "publisherId": {
+              "displayName": "Microsoft",
+              "flags": "verified",
+              "publisherId": "4f0355d2-4a53-4ab1-a8ea-507f4a333a6f",
+              "publisherName": "ms-vscode"
+            }
+          },
+          "name": "TypeScriptTeam.jsts-chat-features",
+          "sha256": "a59e511016597d329fea1cd95848ed6a1216ab21ea899d90a7715631687e1941",
+          "version": "0.0.7"
+        }
+      ],
+      "builtInExtensionsEnabledWithAutoUpdates": [
+        "GitHub.copilot-chat"
+      ],
+      "chatParticipantRegistry": "https://main.vscode-cdn.net/extensions/chat.json",
+      "chatPlanAwarenessTerminalAgents": [
+        {
+          "commands": [
+            "claude",
+            "npx @anthropic-ai/claude-code"
+          ],
+          "limitApproachingOutput": [
+            "you[\u2019']veused\\d+%ofyour[\\w-]*limit",
+            "over\\d+%ofyour[\\w-]*limitused",
+            "approaching(?:your)?[\\w-]*limit"
+          ],
+          "limitReachedOutput": [
+            "you[\u2019']vehityour[\\w-]*limit",
+            "apierror:\\D{0,40}429"
+          ],
+          "modelFamily": "Claude",
+          "name": "Claude Code",
+          "promptArguments": [
+            "-p",
+            "--print"
+          ]
+        },
+        {
+          "commands": [
+            "codex",
+            "npx @openai/codex"
+          ],
+          "limitApproachingOutput": [
+            "youhavelessthan\\d+%ofyour[\\w-]*limitleft"
+          ],
+          "limitReachedOutput": [
+            "you[\u2019']vehityour[\\w-]*limit",
+            "exceededretrylimit,laststatus:429"
+          ],
+          "modelFamily": "GPT",
+          "name": "Codex",
+          "promptArguments": [
+            "exec"
+          ]
+        }
+      ],
+      "chatSessionRecommendations": [
+        {
+          "description": "Codex is OpenAI's coding agent that helps you write, review, and ship code faster.",
+          "displayName": "Codex Agent",
+          "extensionId": "openai.chatgpt",
+          "extensionName": "Codex - OpenAI's coding agent",
+          "name": "codex",
+          "postInstallCommand": "chatgpt.newCodexPanel"
+        },
+        {
+          "description": "Delegate tasks to a background agent.",
+          "displayName": "Background Agent",
+          "extensionId": "GitHub.copilot-chat",
+          "extensionName": "GitHub Copilot Chat",
+          "name": "cli",
+          "postInstallCommand": "workbench.action.chat.openNewSessionSidebar.copilotcli"
+        },
+        {
+          "description": "Delegate tasks to the GitHub Copilot Cloud Agent. The agent works asynchronously in the cloud to implement changes, iterates via chat, and can create or update pull requests as needed.",
+          "displayName": "Cloud Agent",
+          "extensionId": "GitHub.copilot-chat",
+          "extensionName": "GitHub Copilot Chat",
+          "name": "cloud",
+          "postInstallCommand": "workbench.action.chat.openNewSessionSidebar.copilot-cloud-agent"
+        }
+      ],
+      "checksumFailMoreInfoUrl": "https://go.microsoft.com/fwlink/?LinkId=828886",
+      "commandPaletteSuggestedCommandIds": [
+        "workbench.action.files.openFile",
+        "workbench.action.files.openFileFolder",
+        "workbench.action.files.openFolder",
+        "workbench.action.remote.showMenu",
+        "editor.action.formatDocument",
+        "editor.action.commentLine",
+        "workbench.action.tasks.runTask",
+        "workbench.action.openSettings2",
+        "workbench.action.selectTheme",
+        "workbench.action.openWalkthrough",
+        "workbench.action.openIssueReporter"
+      ],
+      "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+      "configBasedExtensionTips": {
+        ".flake8-linter": {
+          "configName": "Python Linter",
+          "configPath": ".flake8",
+          "recommendations": {
+            "ms-python.flake8": {
+              "name": "Flake8"
+            }
+          }
+        },
+        ".pylintrc-linter": {
+          "configName": "Python Linter",
+          "configPath": ".pylintrc",
+          "recommendations": {
+            "ms-python.pylint": {
+              "name": "Pylint"
+            }
+          }
+        },
+        "devContainer": {
+          "configName": "Dev Container",
+          "configPath": ".devcontainer/devcontainer.json",
+          "recommendations": {
+            "ms-vscode-remote.remote-containers": {
+              "important": true,
+              "name": "Dev Containers"
+            }
+          }
+        },
+        "git": {
+          "configName": "Git",
+          "configPath": ".git/config",
+          "recommendations": {
+            "eamodio.gitlens": {
+              "name": "GitLens"
+            },
+            "github.vscode-pull-request-github": {
+              "contentPattern": "^\\s*url\\s*=\\s*https:\\/\\/github\\.com.*$",
+              "name": "GitHub Pull Request"
+            }
+          }
+        },
+        "github-pull-request": {
+          "configName": "GitHub",
+          "configPath": ".vscode/.github-pull-request.rec",
+          "configScheme": "vscode-vfs",
+          "recommendations": {
+            "github.vscode-pull-request-github": {
+              "important": true,
+              "name": "GitHub Pull Request"
+            }
+          }
+        },
+        "gradle": {
+          "configName": "Gradle",
+          "configPath": "build.gradle",
+          "recommendations": {
+            "vscjava.vscode-java-pack": {
+              "important": true,
+              "isExtensionPack": true,
+              "name": "Java",
+              "whenNotInstalled": [
+                "ASF.apache-netbeans-java",
+                "Oracle.oracle-java"
+              ]
+            }
+          }
+        },
+        "maven": {
+          "configName": "Maven",
+          "configPath": "pom.xml",
+          "recommendations": {
+            "vmware.vscode-boot-dev-pack": {
+              "isExtensionPack": true,
+              "name": "Spring Boot Extension Pack"
+            },
+            "vscjava.vscode-java-pack": {
+              "important": true,
+              "isExtensionPack": true,
+              "name": "Java",
+              "whenNotInstalled": [
+                "ASF.apache-netbeans-java",
+                "Oracle.oracle-java"
+              ]
+            }
+          }
+        },
+        "mypy-ini-linter": {
+          "configName": "Python Linter",
+          "configPath": ".mypy.ini",
+          "recommendations": {
+            "ms-python.mypy-type-checker": {
+              "name": "Mypy Type Checker"
+            }
+          }
+        },
+        "pep8-formatter": {
+          "configName": "Python Formatter",
+          "configPath": ".pep8",
+          "recommendations": {
+            "ms-python.autopep8": {
+              "name": "Autopep8"
+            }
+          }
+        },
+        "pylintrc-linter": {
+          "configName": "Python Linter",
+          "configPath": "pylintrc",
+          "recommendations": {
+            "ms-python.pylint": {
+              "name": "Pylint"
+            }
+          }
+        },
+        "pyproject-formatter": {
+          "configName": "Python Formatter",
+          "configPath": "pyproject.toml",
+          "recommendations": {
+            "ms-python.autopep8": {
+              "contentPattern": "(^\\s*\\[\\[?\\s*\"?tool\"?\\s*\\.\\s*\"?autopep8\"?\\s*[\\].])|(\"autopep8\\s*[\"[(<=>!~;@])",
+              "name": "Autopep8"
+            },
+            "ms-python.black-formatter": {
+              "contentPattern": "(^\\s*\\[\\[?\\s*\"?tool\"?\\s*\\.\\s*\"?black\"?\\s*[\\].])|(\"black\\s*[\"[(<=>!~;@])",
+              "name": "Black Formatter"
+            }
+          }
+        },
+        "pyproject-linter": {
+          "configName": "Python Linter",
+          "configPath": "pyproject.toml",
+          "recommendations": {
+            "charliermarsh.ruff": {
+              "contentPattern": "(^\\s*\\[\\[?\\s*\"?tool\"?\\s*\\.\\s*\"?ruff\"?\\s*[\\].])|(\"ruff\\s*[\"[(<=>!~;@])",
+              "name": "Ruff"
+            },
+            "ms-python.flake8": {
+              "contentPattern": "(^\\s*\\[\\[?\\s*\"?tool\"?\\s*\\.\\s*\"?flake8\"?\\s*[\\].])|(\"flake8\\s*[\"[(<=>!~;@])",
+              "name": "Flake8"
+            },
+            "ms-python.mypy-type-checker": {
+              "contentPattern": "(^\\s*\\[\\[?\\s*\"?tool\"?\\s*\\.\\s*\"?mypy\"?\\s*[\\].])|(\"mypy\\s*[\"[(<=>!~;@])",
+              "name": "Mypy Type Checker"
+            },
+            "ms-python.pylint": {
+              "contentPattern": "(^\\s*\\[\\[?\\s*\"?tool\"?\\s*\\.\\s*\"?pylint\"?\\s*[\\].])|(\"pylint\\s*[\"[(<=>!~;@])",
+              "name": "Pylint"
+            }
+          }
+        },
+        "python-setup-cgf-formatter": {
+          "configName": "Python Formatter",
+          "configPath": "setup.cfg",
+          "recommendations": {
+            "ms-python.autopep8": {
+              "contentPattern": "^\\[pep8\\]",
+              "name": "Autopep8"
+            }
+          }
+        },
+        "python-setup-cgf-linter": {
+          "configName": "Python Linter",
+          "configPath": "setup.cfg",
+          "recommendations": {
+            "ms-python.flake8": {
+              "contentPattern": "^\\[flake8\\]",
+              "name": "Flake8"
+            }
+          }
+        },
+        "tox-ini-formatter": {
+          "configName": "Python Formatter",
+          "configPath": "tox.ini",
+          "recommendations": {
+            "ms-python.autopep8": {
+              "contentPattern": "^\\[pep8\\]",
+              "name": "Autopep8"
+            }
+          }
+        },
+        "tox-ini-linter": {
+          "configName": "Python Linter",
+          "configPath": "tox.ini",
+          "recommendations": {
+            "ms-python.flake8": {
+              "contentPattern": "^\\[flake8\\]",
+              "name": "Flake8"
+            }
+          }
+        }
+      },
+      "configurationSync.store": {
+        "authenticationProviders": {
+          "github": {
+            "scopes": [
+              "user:email"
+            ]
+          },
+          "microsoft": {
+            "scopes": [
+              "openid",
+              "profile",
+              "email",
+              "offline_access"
+            ]
+          }
+        },
+        "canSwitch": false,
+        "insidersUrl": "https://vscode-sync-insiders.trafficmanager.net/",
+        "stableUrl": "https://vscode-sync.trafficmanager.net/",
+        "url": "https://vscode-sync.trafficmanager.net/"
+      },
+      "connectorRecommendations": {
+        "kusto": {
+          "description": "Query and explore data in Azure Data Explorer.",
+          "iconUrl": "https://static.powerapps.com/resource/ppcr/releases/v1.0.1819/1.0.1819.4795/kusto/icon.png",
+          "name": "Azure Data Explorer",
+          "urls": [
+            "dataexplorer.azure.com",
+            "kusto.windows.net"
+          ]
+        },
+        "linear": {
+          "description": "Triage your open issues in Linear",
+          "iconUrl": "https://avatars.githubusercontent.com/u/46686594",
+          "name": "Linear",
+          "urls": [
+            "linear.app"
+          ]
+        },
+        "notion": {
+          "description": "Turn a Notion spec into an implementation plan",
+          "iconUrl": "https://avatars.githubusercontent.com/u/4792552",
+          "name": "Notion",
+          "urls": [
+            "app.notion.com"
+          ]
+        },
+        "sentry": {
+          "description": "Investigate errors and monitor application performance with Sentry.",
+          "iconUrl": "https://avatars.githubusercontent.com/u/1396951",
+          "name": "Sentry",
+          "urls": [
+            "sentry.io"
+          ]
+        },
+        "slack": {
+          "description": "Find and summarize conversations in Slack.",
+          "iconUrl": "https://avatars.githubusercontent.com/u/6911160",
+          "name": "Slack",
+          "urls": [
+            "slack.com"
+          ]
+        },
+        "workiq-mail": {
+          "description": "Find action items in your Outlook email",
+          "iconUrl": "https://static.powerapps.com/resource/ppcr/releases/v1.0.1821/1.0.1821.4811/workiqmcp/icon.png",
+          "name": "WorkIQ",
+          "urls": [
+            "microsoft365.com",
+            "office.com",
+            "outlook.cloud.microsoft",
+            "outlook.office.com",
+            "outlook.office365.com",
+            "sharepoint.com",
+            "teams.microsoft.com"
+          ]
+        }
+      },
+      "crashReporter": {
+        "companyName": "Microsoft",
+        "productName": "VSCode"
+      },
+      "darwinBundleIdentifier": "com.microsoft.VSCode",
+      "darwinCredits": "resources/darwin/Credits.rtf",
+      "darwinExecutable": "VSCode",
+      "darwinProfilePayloadUUID": "C6B5723A-6539-4F31-8A4E-3CC96E51F48C",
+      "darwinProfileUUID": "EBAE60D6-C8A2-4419-92FF-24F8AD5077AB",
+      "darwinSharedKeychainServiceName": "com.microsoft.VSCode.shared-secrets",
+      "dataFolderName": ".vscode",
+      "date": "2026-12-01T22:46:00Z",
+      "defaultChatAgent": {
+        "chatExtensionId": "GitHub.copilot-chat",
+        "chatExtensionOutputExtensionStateCommand": "github.copilot.debug.extensionState",
+        "chatExtensionOutputId": "GitHub.copilot-chat.GitHub Copilot Chat.log",
+        "chatQuotaExceededContext": "github.copilot.chat.quotaExceeded",
+        "chatRefreshTokenCommand": "github.copilot.refreshToken",
+        "completionsAdvancedSetting": "github.copilot.advanced",
+        "completionsEnablementSetting": "github.copilot.enable",
+        "completionsMenuCommand": "github.copilot.toggleStatusMenu",
+        "completionsQuotaExceededContext": "github.copilot.completions.quotaExceeded",
+        "documentationUrl": "https://aka.ms/github-copilot-overview",
+        "entitlementSignupLimitedUrl": "https://api.github.com/copilot_internal/subscribe_limited_user",
+        "entitlementUrl": "https://api.github.com/copilot_internal/user",
+        "extensionId": "GitHub.copilot",
+        "generateCommitMessageCommand": "github.copilot.git.generateCommitMessage",
+        "manageOverageUrl": "https://aka.ms/github-copilot-manage-overage",
+        "managePlanUrl": "https://aka.ms/github-copilot-manage-plan",
+        "manageSettingsUrl": "https://aka.ms/github-copilot-settings",
+        "managedSettingsUrl": "https://api.github.com/copilot_internal/managed_settings",
+        "mcpConnectorsUrl": "https://api.github.com/copilot-connectors/api/v1",
+        "mcpRegistryDataUrl": "https://api.github.com/copilot/mcp_registry",
+        "nextEditSuggestionsSetting": "github.copilot.nextEditSuggestions.enabled",
+        "privacyStatementUrl": "https://aka.ms/github-copilot-privacy-statement",
+        "provider": {
+          "apple": {
+            "id": "apple",
+            "name": "Apple"
+          },
+          "default": {
+            "id": "github",
+            "name": "GitHub"
+          },
+          "enterprise": {
+            "id": "github-enterprise",
+            "name": "GHE.com"
+          },
+          "google": {
+            "id": "google",
+            "name": "Google"
+          },
+          "microsoft": {
+            "id": "microsoft",
+            "name": "Microsoft"
+          }
+        },
+        "providerExtensionId": "vscode.github-authentication",
+        "providerScopes": [
+          [
+            "read:user",
+            "user:email",
+            "repo",
+            "workflow"
+          ],
+          [
+            "user:email"
+          ],
+          [
+            "read:user"
+          ]
+        ],
+        "providerUriSetting": "github-enterprise.uri",
+        "publicCodeMatchesUrl": "https://aka.ms/github-copilot-match-public-code",
+        "resolveMergeConflictsCommand": "github.copilot.git.resolveMergeConflicts",
+        "signUpUrl": "https://aka.ms/github-sign-up",
+        "skusDocumentationUrl": "https://aka.ms/github-copilot-plans",
+        "termsStatementUrl": "https://aka.ms/github-copilot-terms-statement",
+        "tokenEntitlementUrl": "https://api.github.com/copilot_internal/v2/token",
+        "upgradePlanUrl": "https://aka.ms/github-copilot-upgrade-plan",
+        "walkthroughCommand": "github.copilot.open.walkthrough"
+      },
+      "documentationUrl": "https://go.microsoft.com/fwlink/?LinkID=533484#vscode",
+      "downloadUrl": "https://code.visualstudio.com",
+      "editSessions.store": {
+        "authenticationProviders": {
+          "github": {
+            "scopes": [
+              "user:email"
+            ]
+          },
+          "microsoft": {
+            "scopes": [
+              "openid",
+              "profile",
+              "email",
+              "offline_access"
+            ]
+          }
+        },
+        "url": "https://vscode-sync.trafficmanager.net/"
+      },
+      "electronArtifactFeed": "vscode-electron-prebuilt",
+      "emergencyAlertUrl": "https://main.vscode-cdn.net/core/stable.json",
+      "enableTelemetry": true,
+      "exeBasedExtensionTips": {
+        "Microsoft Edge": {
+          "friendlyName": "Microsoft Edge",
+          "recommendations": {
+            "ms-edgedevtools.vscode-edge-devtools": {
+              "name": "Microsoft Edge Developer Tools"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\Microsoft\\Edge\\Application\\msedge.exe"
+        },
+        "Microsoft Edge Beta": {
+          "friendlyName": "Microsoft Edge Beta",
+          "recommendations": {
+            "ms-edgedevtools.vscode-edge-devtools": {
+              "name": "Microsoft Edge Developer Tools"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\Microsoft\\Edge Beta\\Application\\msedge.exe"
+        },
+        "Microsoft Edge Canary": {
+          "friendlyName": "Microsoft Edge Canary",
+          "recommendations": {
+            "ms-edgedevtools.vscode-edge-devtools": {
+              "name": "Microsoft Edge Developer Tools"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\Microsoft\\Edge SxS\\Application\\msedge.exe"
+        },
+        "Microsoft Edge Dev": {
+          "friendlyName": "Microsoft Edge Dev",
+          "recommendations": {
+            "ms-edgedevtools.vscode-edge-devtools": {
+              "name": "Microsoft Edge Developer Tools"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\Microsoft\\Edge Dev\\Application\\msedge.exe"
+        },
+        "Mozilla Firefox": {
+          "friendlyName": "Mozilla Firefox",
+          "recommendations": {
+            "firefox-devtools.vscode-firefox-debug": {
+              "name": "Debugger for Firefox"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Mozilla Firefox\\firefox.exe"
+        },
+        "Mozilla Firefox (x86)": {
+          "friendlyName": "Mozilla Firefox",
+          "recommendations": {
+            "firefox-devtools.vscode-firefox-debug": {
+              "name": "Debugger for Firefox"
+            }
+          },
+          "windowsPath": "%ProgramFiles(x86)%\\Mozilla Firefox\\firefox.exe"
+        },
+        "Mozilla Firefox Developer Edition": {
+          "friendlyName": "Mozilla Firefox Developer Edition",
+          "recommendations": {
+            "firefox-devtools.vscode-firefox-debug": {
+              "name": "Debugger for Firefox"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Firefox Developer Edition\\firefox.exe"
+        },
+        "Mozilla Firefox Developer Edition (x86)": {
+          "friendlyName": "Mozilla Firefox Developer Edition",
+          "recommendations": {
+            "firefox-devtools.vscode-firefox-debug": {
+              "name": "Debugger for Firefox"
+            }
+          },
+          "windowsPath": "%ProgramFiles(x86)%\\Firefox Developer Edition\\firefox.exe"
+        },
+        "atom": {
+          "friendlyName": "Atom",
+          "recommendations": {
+            "ms-vscode.atom-keybindings": {
+              "name": "Atom Keymap"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\atom\\bin\\atom.cmd"
+        },
+        "az": {
+          "friendlyName": "Azure CLI",
+          "recommendations": {
+            "ms-azuretools.vscode-azure-github-copilot": {
+              "name": "GitHub Copilot for Azure"
+            },
+            "ms-vscode.vscode-node-azure-pack": {
+              "name": "Azure Tools"
+            }
+          },
+          "windowsPath": "%ProgramFiles(x86)%\\Microsoft SDKs\\Azure\\CLI2\\wbin\\az.cmd"
+        },
+        "azd": {
+          "friendlyName": "Azure Dev CLI",
+          "recommendations": {
+            "ms-azuretools.vscode-azure-github-copilot": {
+              "name": "GitHub Copilot for Azure"
+            },
+            "ms-vscode.vscode-node-azure-pack": {
+              "name": "Azure Tools"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\Programs\\Azure Dev CLI\\azd.exe"
+        },
+        "azd-user": {
+          "friendlyName": "Azure Dev CLI",
+          "recommendations": {
+            "ms-azuretools.vscode-azure-github-copilot": {
+              "name": "GitHub Copilot for Azure"
+            },
+            "ms-vscode.vscode-node-azure-pack": {
+              "name": "Azure Tools"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Azure Dev CLI\\azd.exe"
+        },
+        "azure-powershell": {
+          "friendlyName": "Azure PowerShell",
+          "recommendations": {
+            "ms-vscode.vscode-node-azure-pack": {
+              "name": "Azure Tools"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\.Azure"
+        },
+        "brackets": {
+          "friendlyName": "Brackets",
+          "recommendations": {
+            "ms-vscode.brackets-keybindings": {
+              "name": "Brackets Keymap"
+            }
+          },
+          "windowsPath": "%ProgramFiles(x86)%\\Brackets\\Brackets.exe"
+        },
+        "cordova": {
+          "friendlyName": "Cordova",
+          "recommendations": {
+            "msjsdiag.cordova-tools": {
+              "name": "Cordova Tools"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npm\\cordova"
+        },
+        "create-react-app": {
+          "friendlyName": "Create React App",
+          "recommendations": {
+            "msjsdiag.vscode-react-native": {
+              "name": "React Native Tools"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npm\\create-react-app.cmd"
+        },
+        "docker": {
+          "friendlyName": "Docker",
+          "recommendations": {
+            "ms-azuretools.vscode-containers": {
+              "important": true,
+              "name": "Docker",
+              "whenNotInstalled": [
+                "ms-azuretools.vscode-docker"
+              ]
+            },
+            "ms-kubernetes-tools.vscode-kubernetes-tools": {
+              "name": "Kubernetes"
+            },
+            "ms-vscode-remote.remote-containers": {
+              "important": true,
+              "name": "Dev Containers"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Docker\\Docker\\Resources\\bin\\docker.exe"
+        },
+        "func": {
+          "friendlyName": "Azure Function SDK",
+          "recommendations": {
+            "ms-azuretools.vscode-azurefunctions": {
+              "name": "Azure Functions"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npm\\func.cmd"
+        },
+        "gcloud": {
+          "friendlyName": "Google GCloud CLI",
+          "recommendations": {
+            "GoogleCloudTools.cloudcode": {
+              "name": "Cloud Code"
+            }
+          },
+          "windowsPath": "%ProgramFiles(x86)%\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd"
+        },
+        "git": {
+          "friendlyName": "Git",
+          "recommendations": {
+            "eamodio.gitlens": {
+              "name": "GitLens"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Git\\git-bash.exe"
+        },
+        "gradle": {
+          "friendlyName": "Gradle",
+          "recommendations": {
+            "vscjava.vscode-java-pack": {
+              "important": true,
+              "isExtensionPack": true,
+              "name": "Java",
+              "whenNotInstalled": [
+                "ASF.apache-netbeans-java",
+                "Oracle.oracle-java"
+              ]
+            }
+          }
+        },
+        "heroku": {
+          "friendlyName": "Heroku CLI",
+          "recommendations": {
+            "ms-azuretools.vscode-azureappservice": {
+              "name": "Azure App Service"
+            },
+            "pkosta2005.heroku-command": {
+              "name": "heroku-cli"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Heroku\\bin\\heroku.cmd"
+        },
+        "hg": {
+          "friendlyName": "Mercurial",
+          "recommendations": {
+            "mrcrowl.hg": {
+              "name": "Hg"
+            }
+          }
+        },
+        "kubectl": {
+          "friendlyName": "Kubernetes",
+          "recommendations": {
+            "ms-azuretools.vscode-containers": {
+              "name": "Docker"
+            },
+            "ms-kubernetes-tools.vscode-kubernetes-tools": {
+              "name": "Kubernetes"
+            },
+            "ms-vscode-remote.remote-containers": {
+              "name": "Dev Containers"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Docker\\Docker\\Resources\\bin\\kubectl.exe"
+        },
+        "minikube": {
+          "friendlyName": "MiniKube Local Kubernetes Cluster",
+          "recommendations": {
+            "ms-azuretools.vscode-containers": {
+              "name": "Docker"
+            },
+            "ms-kubernetes-tools.vscode-kubernetes-tools": {
+              "name": "Kubernetes"
+            },
+            "ms-vscode-remote.remote-containers": {
+              "name": "Dev Containers"
+            }
+          }
+        },
+        "mongo": {
+          "friendlyName": "Mongo",
+          "recommendations": {
+            "ms-azuretools.vscode-cosmosdb": {
+              "name": "Azure Databases"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\MongoDB\\Server\\3.6\\bin\\mongod.exe"
+        },
+        "mvn": {
+          "friendlyName": "Maven",
+          "recommendations": {
+            "vscjava.vscode-java-pack": {
+              "important": true,
+              "isExtensionPack": true,
+              "name": "Java",
+              "whenNotInstalled": [
+                "ASF.apache-netbeans-java",
+                "Oracle.oracle-java"
+              ]
+            }
+          }
+        },
+        "mysql": {
+          "friendlyName": "MySQL",
+          "recommendations": {
+            "mtxr.sqltools": {
+              "name": "SQLTools"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\MySQL\\MySQL Server 8.0\\bin\\mysqld.exe"
+        },
+        "ng": {
+          "friendlyName": "Angular CLI",
+          "recommendations": {
+            "johnpapa.Angular2": {
+              "name": "Angular Snippets"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npmexit\\ng.cmd"
+        },
+        "notepadplusplus": {
+          "friendlyName": "Notepad++",
+          "recommendations": {
+            "ms-vscode.notepadplusplus-keybindings": {
+              "name": "Notepad++ keymap"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Notepad++\\Notepad++.exe"
+        },
+        "now": {
+          "friendlyName": "Now CLI",
+          "recommendations": {
+            "ms-azuretools.vscode-azureappservice": {
+              "name": "Azure App Service"
+            },
+            "ms-azuretools.vscode-containers": {
+              "name": "Docker"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npm\\now.cmd"
+        },
+        "ollama": {
+          "friendlyName": "Ollama",
+          "recommendations": {
+            "ms-windows-ai-studio.windows-ai-studio": {
+              "name": "AI Toolkit for Visual Studio Code"
+            }
+          },
+          "windowsPath": "%USERPROFILE%\\AppData\\Local\\Programs\\Ollama\\ollama.exe"
+        },
+        "p4": {
+          "friendlyName": "Perforce",
+          "recommendations": {
+            "slevesque.perforce": {
+              "name": "Perforce for VS Code"
+            }
+          }
+        },
+        "podman": {
+          "friendlyName": "Podman",
+          "recommendations": {
+            "ms-vscode-remote.remote-containers": {
+              "name": "Dev Containers"
+            }
+          }
+        },
+        "postgres": {
+          "friendlyName": "PostgreSQL",
+          "recommendations": {
+            "ms-ossdata.vscode-postgresql": {
+              "name": "PostgreSQL"
+            },
+            "mtxr.sqltools": {
+              "name": "SQLTools"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\PostgreSQL\\11\\bin\\psql.exe"
+        },
+        "react-native": {
+          "friendlyName": "React Native",
+          "recommendations": {
+            "msjsdiag.vscode-react-native": {
+              "name": "React Native Tools"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npm\\react-native-cli"
+        },
+        "serverless": {
+          "friendlyName": "Serverless framework",
+          "recommendations": {
+            "ms-azuretools.vscode-azurefunctions": {
+              "name": "Azure Functions"
+            }
+          },
+          "windowsPath": "%APPDATA%\\npm\\serverless.cmd"
+        },
+        "skaffold": {
+          "friendlyName": "Skaffold Code to Cluster",
+          "recommendations": {
+            "ms-azuretools.vscode-containers": {
+              "name": "Docker"
+            },
+            "ms-kubernetes-tools.vscode-kubernetes-tools": {
+              "name": "Kubernetes"
+            }
+          }
+        },
+        "sqlcmd": {
+          "friendlyName": "SQL CLI",
+          "recommendations": {
+            "ms-mssql.mssql": {
+              "name": "SQL Server (mssql)"
+            }
+          }
+        },
+        "subl": {
+          "friendlyName": "Sublime",
+          "recommendations": {
+            "ms-vscode.sublime-keybindings": {
+              "name": "Sublime Text Keymap and Settings Importer"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\Sublime Text3\\sublime_text.exe"
+        },
+        "svn": {
+          "friendlyName": "Subversion",
+          "recommendations": {
+            "johnstoncode.svn-scm": {
+              "name": "SVN"
+            }
+          },
+          "windowsPath": "%ProgramFiles%\\TortoiseSVN\\bin\\TortoiseProc.exe"
+        },
+        "vi": {
+          "friendlyName": "VIM",
+          "recommendations": {
+            "vscodevim.vim": {
+              "name": "Vim"
+            }
+          },
+          "windowsPath": "%ProgramFiles(x86)%\\Vim\\vim80\\gvim.exe"
+        },
+        "wsl": {
+          "friendlyName": "Windows Subsystem for Linux (WSL)",
+          "recommendations": {
+            "ms-vscode-remote.remote-wsl": {
+              "name": "WSL"
+            }
+          },
+          "windowsPath": "%WINDIR%\\system32\\lxss\\LxssManager.dll"
+        }
+      },
+      "extensionAllowedBadgeProviders": [
+        "api.travis-ci.com",
+        "app.fossa.io",
+        "badge.buildkite.com",
+        "badge.fury.io",
+        "badgen.net",
+        "badges.frapsoft.com",
+        "badges.gitter.im",
+        "cdn.travis-ci.com",
+        "ci.appveyor.com",
+        "circleci.com",
+        "cla.opensource.microsoft.com",
+        "codacy.com",
+        "codeclimate.com",
+        "codecov.io",
+        "coveralls.io",
+        "david-dm.org",
+        "deepscan.io",
+        "dev.azure.com",
+        "docs.rs",
+        "flat.badgen.net",
+        "gitlab.com",
+        "godoc.org",
+        "goreportcard.com",
+        "img.shields.io",
+        "isitmaintained.com",
+        "marketplace.visualstudio.com",
+        "nodesecurity.io",
+        "opencollective.com",
+        "snyk.io",
+        "travis-ci.com",
+        "travis-ci.org",
+        "visualstudio.com",
+        "vsmarketplacebadge.apphb.com"
+      ],
+      "extensionAllowedBadgeProvidersRegex": [
+        "^https:\\/\\/github\\.com\\/[^/]+\\/[^/]+\\/(actions\\/)?workflows\\/.*badge\\.svg"
+      ],
+      "extensionConfigurationPolicy": {
+        "github.copilot.chat.claudeAgent.enabled": {
+          "policyReference": {
+            "name": "Claude3PIntegration"
+          }
+        },
+        "github.copilot.chat.reviewAgent.enabled": {
+          "category": "InteractiveSession",
+          "description": "Enables the code review agent.",
+          "minimumVersion": "1.104",
+          "name": "CopilotReviewAgent"
+        },
+        "github.copilot.chat.reviewSelection.enabled": {
+          "category": "InteractiveSession",
+          "description": "Enables code review on current selection.",
+          "minimumVersion": "1.104",
+          "name": "CopilotReviewSelection"
+        },
+        "github.copilot.nextEditSuggestions.enabled": {
+          "category": "InteractiveSession",
+          "description": "Whether to enable next edit suggestions (NES). NES can propose a next edit based on your recent changes.",
+          "minimumVersion": "1.99",
+          "name": "CopilotNextEditSuggestions"
+        }
+      },
+      "extensionEnabledApiProposals": {
+        "FoundryLocal.foundry-local-chat": [
+          "chatProvider"
+        ],
+        "GitHub.codespaces": [
+          "contribEditSessions",
+          "contribMenuBarHome",
+          "contribRemoteHelp",
+          "contribViewsRemote",
+          "resolvers",
+          "tunnels",
+          "terminalDataWriteEvent",
+          "treeViewReveal",
+          "notebookKernelSource"
+        ],
+        "GitHub.copilot": [
+          "inlineCompletionsAdditions",
+          "devDeviceId"
+        ],
+        "GitHub.copilot-chat": [
+          "agentSessionsWorkspace",
+          "agentsWindowConfiguration",
+          "interactive",
+          "terminalDataWriteEvent",
+          "terminalExecuteCommandEvent",
+          "terminalSelection",
+          "terminalQuickFixProvider",
+          "chatParticipantAdditions",
+          "defaultChatParticipant",
+          "embeddings",
+          "chatProvider",
+          "mappedEditsProvider",
+          "aiRelatedInformation",
+          "aiSettingsSearch",
+          "codeActionAI",
+          "findTextInFiles",
+          "findTextInFiles2",
+          "textSearchProvider",
+          "textSearchProvider2",
+          "activeComment",
+          "commentReveal",
+          "contribSourceControlInputBoxMenu",
+          "contribCommentEditorActionsMenu",
+          "contribCommentThreadAdditionalMenu",
+          "contribCommentsViewThreadMenus",
+          "contribChatEditorInlineGutterMenu",
+          "extensionAffinity",
+          "newSymbolNamesProvider",
+          "findFiles2",
+          "chatReferenceDiagnostic",
+          "extensionsAny",
+          "authLearnMore",
+          "authIssuers",
+          "testObserver",
+          "aiTextSearchProvider",
+          "documentFiltersExclusive",
+          "chatParticipantPrivate",
+          "contribDebugCreateConfiguration",
+          "inlineCompletionsAdditions",
+          "chatReferenceBinaryData",
+          "languageModelSystem",
+          "languageModelCapabilities",
+          "languageModelThinkingPart",
+          "languageModelToolSupportsModel",
+          "chatStatusItem",
+          "taskProblemMatcherStatus",
+          "contribLanguageModelToolSets",
+          "textDocumentChangeReason",
+          "resolvers",
+          "taskExecutionTerminal",
+          "dataChannels",
+          "chatSessionsProvider",
+          "chatSessionCustomizationProvider",
+          "devDeviceId",
+          "contribEditorContentMenu",
+          "tokenInformation",
+          "toolInvocationApproveCombination",
+          "chatPromptFiles",
+          "mcpServerDefinitions",
+          "tabInputMultiDiff",
+          "workspaceTrust",
+          "chatHooks",
+          "chatDebug",
+          "envIsConnectionMetered",
+          "environmentPower",
+          "terminalTitle",
+          "languageModelPricing",
+          "languageModelRateLimit",
+          "chatInputNotification",
+          "structuralDiff",
+          "speech"
+        ],
+        "GitHub.copilot-nightly": [
+          "inlineCompletionsAdditions",
+          "devDeviceId"
+        ],
+        "GitHub.remotehub": [
+          "authIssuers",
+          "contribRemoteHelp",
+          "contribMenuBarHome",
+          "contribViewsRemote",
+          "contribViewsWelcome",
+          "documentFiltersExclusive",
+          "extensionRuntime",
+          "fileSearchProvider",
+          "quickPickSortByLabel",
+          "workspaceTrust",
+          "scmSelectedProvider",
+          "scmValidation",
+          "textSearchProvider",
+          "timeline"
+        ],
+        "GitHub.vscode-pull-request-github": [
+          "activeComment",
+          "agentSessionsWorkspace",
+          "agentsWindowActivation",
+          "authIssuers",
+          "chatContextProvider",
+          "chatParticipantAdditions",
+          "chatParticipantPrivate",
+          "chatSessionsProvider",
+          "codiconDecoration",
+          "codeActionRanges",
+          "commentingRangeHint",
+          "commentReactor",
+          "commentReveal",
+          "commentsDraftState",
+          "commentThreadApplicability",
+          "contribAccessibilityHelpContent",
+          "contribCommentEditorActionsMenu",
+          "contribCommentPeekContext",
+          "contribCommentThreadAdditionalMenu",
+          "contribCommentsViewThreadMenus",
+          "contribEditorContentMenu",
+          "contribMultiDiffEditorMenus",
+          "contribShareMenu",
+          "diffCommand",
+          "externalUriOpener",
+          "languageModelToolResultAudience",
+          "markdownAlertSyntax",
+          "quickDiffProvider",
+          "remoteCodingAgents",
+          "shareProvider",
+          "tabInputMultiDiff",
+          "tabInputTextMerge",
+          "tokenInformation",
+          "treeItemMarkdownLabel",
+          "treeViewMarkdownMessage"
+        ],
+        "Microsoft.foundry-local-chat": [
+          "chatProvider"
+        ],
+        "TeamsDevApp.ms-teams-vscode-extension": [
+          "chatParticipantAdditions",
+          "languageModelSystem",
+          "mcpServerDefinitions"
+        ],
+        "TeamsDevApp.vscode-ai-foundry": [
+          "authenticationChallenges"
+        ],
+        "TypeScriptTeam.native-preview": [
+          "editorHoverVerbosityLevel",
+          "multiDocumentHighlightProvider"
+        ],
+        "TypeScriptTeam.vscode-typescript": [
+          "editorHoverVerbosityLevel",
+          "multiDocumentHighlightProvider"
+        ],
+        "VisualStudioExptTeam.vscodeintellicode-completions": [
+          "inlineCompletionsAdditions"
+        ],
+        "dbaeumer.vscode-eslint": [],
+        "donjayamanne.kusto": [
+          "notebookVariableProvider"
+        ],
+        "microsoft-IsvExpTools.powerplatform-vscode": [
+          "fileSearchProvider",
+          "textSearchProvider"
+        ],
+        "microsoft-IsvExpTools.powerplatform-vscode-preview": [
+          "fileSearchProvider",
+          "textSearchProvider"
+        ],
+        "mrleemurray.theme-2026": [
+          "css"
+        ],
+        "ms-autodev.vscode-autodev": [
+          "chatParticipantAdditions"
+        ],
+        "ms-azuretools.vscode-azure-github-copilot": [
+          "authenticationChallenges"
+        ],
+        "ms-azuretools.vscode-azureappservice": [
+          "terminalDataWriteEvent"
+        ],
+        "ms-azuretools.vscode-azureresourcegroups": [
+          "authenticationChallenges"
+        ],
+        "ms-azuretools.vscode-containers": [
+          "authenticationChallenges"
+        ],
+        "ms-azuretools.vscode-dev-azurecloudshell": [
+          "contribEditSessions",
+          "authenticationChallenges"
+        ],
+        "ms-dotnettools.csdevkit": [
+          "inlineCompletionsAdditions"
+        ],
+        "ms-dotnettools.dotnet-interactive-vscode": [
+          "notebookMessaging"
+        ],
+        "ms-dotnettools.vscode-dotnet-modernize": [
+          "chatParticipantAdditions",
+          "chatPromptFiles"
+        ],
+        "ms-dotnettools.vscodeintellicode-csharp": [
+          "inlineCompletionsAdditions"
+        ],
+        "ms-python.debugpy": [
+          "contribViewsWelcome",
+          "debugVisualization",
+          "portsAttributes"
+        ],
+        "ms-python.python": [
+          "codeActionAI",
+          "contribEditorContentMenu",
+          "quickPickSortByLabel",
+          "portsAttributes",
+          "testObserver",
+          "quickPickItemTooltip",
+          "terminalDataWriteEvent",
+          "terminalExecuteCommandEvent",
+          "notebookReplDocument",
+          "notebookVariableProvider",
+          "terminalShellEnv"
+        ],
+        "ms-python.vscode-pylance": [
+          "terminalShellEnv",
+          "portsAttributes",
+          "codeActionAI"
+        ],
+        "ms-python.vscode-python-envs": [
+          "terminalShellEnv",
+          "terminalDataWriteEvent",
+          "taskExecutionTerminal"
+        ],
+        "ms-toolsai.datawrangler": [],
+        "ms-toolsai.jupyter": [
+          "notebookDeprecated",
+          "notebookMessaging",
+          "notebookMime",
+          "portsAttributes",
+          "quickPickSortByLabel",
+          "notebookKernelSource",
+          "interactiveWindow",
+          "notebookControllerAffinityHidden",
+          "contribNotebookStaticPreloads",
+          "quickPickItemTooltip",
+          "notebookExecution",
+          "notebookCellExecution",
+          "notebookVariableProvider",
+          "notebookReplDocument"
+        ],
+        "ms-toolsai.jupyter-renderers": [
+          "contribNotebookStaticPreloads"
+        ],
+        "ms-toolsai.tensorboard": [
+          "portsAttributes"
+        ],
+        "ms-toolsai.vscode-ai": [
+          "authenticationChallenges"
+        ],
+        "ms-toolsai.vscode-ai-remote": [
+          "resolvers",
+          "authenticationChallenges"
+        ],
+        "ms-vscode-remote.remote-containers": [
+          "contribEditSessions",
+          "resolvers",
+          "portsAttributes",
+          "tunnels",
+          "workspaceTrust",
+          "terminalDimensions",
+          "contribRemoteHelp",
+          "contribViewsRemote"
+        ],
+        "ms-vscode-remote.remote-ssh": [
+          "resolvers",
+          "tunnels",
+          "terminalDataWriteEvent",
+          "terminalRemoteResolver",
+          "contribRemoteHelp",
+          "contribViewsRemote",
+          "telemetry"
+        ],
+        "ms-vscode-remote.remote-wsl": [
+          "resolvers",
+          "contribRemoteHelp",
+          "contribViewsRemote",
+          "telemetry"
+        ],
+        "ms-vscode.anycode": [
+          "extensionsAny"
+        ],
+        "ms-vscode.azure-repos": [
+          "extensionRuntime",
+          "fileSearchProvider",
+          "textSearchProvider"
+        ],
+        "ms-vscode.azure-sphere-tools-ui": [
+          "tunnels"
+        ],
+        "ms-vscode.cpptools": [
+          "terminalDataWriteEvent",
+          "chatParticipantAdditions"
+        ],
+        "ms-vscode.js-debug": [
+          "portsAttributes",
+          "findTextInFiles",
+          "workspaceTrust",
+          "tunnels",
+          "browser"
+        ],
+        "ms-vscode.js-debug-nightly": [
+          "portsAttributes",
+          "findTextInFiles",
+          "workspaceTrust",
+          "tunnels",
+          "browser"
+        ],
+        "ms-vscode.lsif-browser": [
+          "documentFiltersExclusive"
+        ],
+        "ms-vscode.remote-explorer": [
+          "contribRemoteHelp",
+          "contribViewsRemote",
+          "extensionsAny"
+        ],
+        "ms-vscode.remote-repositories": [
+          "canonicalUriProvider",
+          "contribEditSessions",
+          "contribRemoteHelp",
+          "contribMenuBarHome",
+          "contribViewsRemote",
+          "contribViewsWelcome",
+          "contribShareMenu",
+          "documentFiltersExclusive",
+          "editSessionIdentityProvider",
+          "extensionRuntime",
+          "fileSearchProvider",
+          "quickPickSortByLabel",
+          "workspaceTrust",
+          "shareProvider",
+          "scmActionButton",
+          "scmSelectedProvider",
+          "scmValidation",
+          "textSearchProvider",
+          "timeline"
+        ],
+        "ms-vscode.remote-server": [
+          "resolvers",
+          "tunnels",
+          "contribViewsWelcome"
+        ],
+        "ms-vscode.vscode-chat-customizations-evaluations": [
+          "chatSessionCustomizationProvider",
+          "contribEditorContentMenu"
+        ],
+        "ms-vscode.vscode-commander": [],
+        "ms-vscode.vscode-copilot-vision": [
+          "chatReferenceBinaryData",
+          "codeActionAI"
+        ],
+        "ms-vscode.vscode-eng-codereview": [
+          "chatContextProvider"
+        ],
+        "ms-vscode.vscode-selfhost-test-provider": [
+          "testObserver",
+          "testRelatedCode"
+        ],
+        "ms-vscode.vscode-speech": [
+          "speech"
+        ],
+        "ms-vscode.vscode-websearchforcopilot": [],
+        "ms-vsliveshare.vsliveshare": [
+          "contribMenuBarHome",
+          "contribShareMenu",
+          "contribStatusBarItems",
+          "diffCommand",
+          "documentFiltersExclusive",
+          "fileSearchProvider",
+          "findTextInFiles",
+          "notebookLiveShare",
+          "terminalDimensions",
+          "terminalDataWriteEvent",
+          "textSearchProvider"
+        ],
+        "ms-windows-ai-studio.vscode-foundry-training": [
+          "resolvers"
+        ],
+        "ms-wmcp.windows-mcp-server-extension": [
+          "mcpToolDefinitions"
+        ],
+        "openai.chatgpt": [
+          "languageModelProxy",
+          "chatSessionsProvider"
+        ],
+        "vscjava.migrate-java-to-azure": [
+          "chatParticipantAdditions",
+          "chatParticipantPrivate"
+        ],
+        "vscjava.vscode-java-pack": [],
+        "vscjava.vscode-java-upgrade": [
+          "chatParticipantAdditions",
+          "chatParticipantPrivate"
+        ],
+        "vscode-airlock.airlock": [
+          "remoteAgentHost",
+          "chatArtifactIntegrations"
+        ]
+      },
+      "extensionKeywords": {
+        "bash": [
+          "bash"
+        ],
+        "c": [
+          "c",
+          "objective c",
+          "objective-c"
+        ],
+        "cc": [
+          "cpp",
+          "c plus plus",
+          "c",
+          "c++"
+        ],
+        "class": [
+          "Java"
+        ],
+        "clj": [
+          "clojure"
+        ],
+        "cljc": [
+          "clojure"
+        ],
+        "cljs": [
+          "clojure"
+        ],
+        "coffee": [
+          "CoffeeScript"
+        ],
+        "cpp": [
+          "cpp",
+          "c plus plus",
+          "c",
+          "c++"
+        ],
+        "cs": [
+          "c#",
+          "csharp"
+        ],
+        "csproj": [
+          "c#",
+          "csharp"
+        ],
+        "css": [
+          "CSS"
+        ],
+        "cxx": [
+          "cpp",
+          "c plus plus",
+          "c++"
+        ],
+        "dart": [
+          "dart"
+        ],
+        "edn": [
+          "clojure"
+        ],
+        "erl": [
+          "erlang"
+        ],
+        "es6": [
+          "JavaScript"
+        ],
+        "f": [
+          "fortran"
+        ],
+        "f90": [
+          "fortran"
+        ],
+        "f95": [
+          "fortran"
+        ],
+        "for": [
+          "fortran"
+        ],
+        "go": [
+          "go"
+        ],
+        "groovy": [
+          "groovy"
+        ],
+        "h": [
+          "cpp",
+          "c plus plus",
+          "c++",
+          "c",
+          "objective c",
+          "objective-c"
+        ],
+        "hh": [
+          "cpp",
+          "c plus plus",
+          "c++"
+        ],
+        "hpp": [
+          "cpp",
+          "c++"
+        ],
+        "hrl": [
+          "erlang"
+        ],
+        "hs": [
+          "haskell"
+        ],
+        "html": [
+          "Html"
+        ],
+        "jar": [
+          "Java"
+        ],
+        "java": [
+          "Java"
+        ],
+        "jl": [
+          "julia"
+        ],
+        "js": [
+          "JavaScript"
+        ],
+        "json": [
+          "json"
+        ],
+        "jsx": [
+          "JavaScript"
+        ],
+        "lhs": [
+          "haskell"
+        ],
+        "litcoffee": [
+          "CoffeeScript"
+        ],
+        "m": [
+          "objective c",
+          "objective-c"
+        ],
+        "md": [
+          "Markdown"
+        ],
+        "mm": [
+          "objective c",
+          "objective-c"
+        ],
+        "ph3": [
+          "PHP"
+        ],
+        "ph4": [
+          "PHP"
+        ],
+        "php": [
+          "PHP"
+        ],
+        "php3": [
+          "PHP"
+        ],
+        "php4": [
+          "PHP"
+        ],
+        "pl": [
+          "perl"
+        ],
+        "pm": [
+          "perl"
+        ],
+        "pod": [
+          "perl"
+        ],
+        "ps": [
+          "powershell"
+        ],
+        "ps1": [
+          "powershell"
+        ],
+        "py": [
+          "Python"
+        ],
+        "pyc": [
+          "Python"
+        ],
+        "pyd": [
+          "Python"
+        ],
+        "pyo": [
+          "Python"
+        ],
+        "pyw": [
+          "Python"
+        ],
+        "pyz": [
+          "Python"
+        ],
+        "rb": [
+          "ruby"
+        ],
+        "rbw": [
+          "ruby"
+        ],
+        "rs": [
+          "rust"
+        ],
+        "rslib": [
+          "rust"
+        ],
+        "sc": [
+          "scala"
+        ],
+        "scala": [
+          "scala"
+        ],
+        "scm": [
+          "scheme"
+        ],
+        "scss": [
+          "SASS"
+        ],
+        "sh": [
+          "bash"
+        ],
+        "sln": [
+          "c#",
+          "csharp"
+        ],
+        "sql": [
+          "sql"
+        ],
+        "ss": [
+          "scheme"
+        ],
+        "sty": [
+          "latex"
+        ],
+        "swift": [
+          "swift"
+        ],
+        "t": [
+          "perl"
+        ],
+        "tex": [
+          "latex"
+        ],
+        "ts": [
+          "TypeScript"
+        ],
+        "tsx": [
+          "TypeScript"
+        ],
+        "txt": [
+          "Text"
+        ],
+        "xml": [
+          "XML"
+        ],
+        "yaml": [
+          "yaml"
+        ],
+        "yml": [
+          "yaml"
+        ],
+        "zsh": [
+          "bash",
+          "zshell"
+        ]
+      },
+      "extensionKind": {
+        "CoenraadS.bracket-pair-colorizer": [
+          "ui",
+          "workspace"
+        ],
+        "CoenraadS.bracket-pair-colorizer-2": [
+          "ui"
+        ],
+        "Shan.code-settings-sync": [
+          "ui"
+        ],
+        "aaron-bond.better-comments": [
+          "ui",
+          "workspace"
+        ],
+        "hiro-sun.vscode-emacs": [
+          "ui",
+          "workspace"
+        ],
+        "hnw.vscode-auto-open-markdown-preview": [
+          "ui",
+          "workspace"
+        ],
+        "ollyhayes.colmak-vim": [
+          "ui"
+        ],
+        "shalldie.background": [
+          "ui"
+        ],
+        "techer.open-in-browser": [
+          "ui"
+        ],
+        "vscodevim.vim": [
+          "ui"
+        ],
+        "wayou.vscode-todo-highlight": [
+          "ui",
+          "workspace"
+        ]
+      },
+      "extensionPointExtensionKind": {
+        "typescriptServerPlugins": [
+          "workspace"
+        ]
+      },
+      "extensionProperties": {
+        "github.copilot": {
+          "hasPrereleaseVersion": true
+        },
+        "github.copilot-chat": {
+          "excludeVersionRange": "<=0.16.1",
+          "hasPrereleaseVersion": false
+        }
+      },
+      "extensionPublisherOrgs": [
+        "microsoft"
+      ],
+      "extensionRecommendations": {
+        "Angular.ng-template": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.angular-cli.json,**/angular.json,**/*.ng.html,**/*.ng,**/*.ngml}"
+            }
+          ]
+        },
+        "DavidAnson.vscode-markdownlint": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.md}"
+            }
+          ]
+        },
+        "DotJoshJohnson.xml": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.xml}"
+            }
+          ]
+        },
+        "EditorConfig.EditorConfig": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.editorconfig}"
+            }
+          ]
+        },
+        "GitHub.copilot": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.ts,**/*.tsx,**/*.js,**/*.jsx,**/*.py,**/*.go,**/*.rb,**/*.html,**/*.css,**/*.php,**/*.cpp,**/*.vue,**/*.c,**/*.sql,**/*.java,**/*.cs,**/*.rs,**/*.dart,**/*.ps,**/*.ps1,**/*.tex}"
+            }
+          ]
+        },
+        "GitHub.copilot-chat": {
+          "onSettingsEditorOpen": {
+            "descriptionOverride": "GitHub Copilot is an AI-powered coding assistant that helps you write code faster and smarter."
+          }
+        },
+        "GitHub.vscode-github-actions": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/.github/workflows/*.yml}"
+            }
+          ]
+        },
+        "HashiCorp.terraform": {
+          "onFileOpen": [
+            {
+              "pathGlob": "**/*.tf"
+            }
+          ]
+        },
+        "HookyQR.beautify": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.jsbeautifyrc}"
+            }
+          ]
+        },
+        "Ionide.Ionide-fsharp": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.fsx,**/*.fsi,**/*.fs,**/*.ml,**/*.mli}"
+            }
+          ]
+        },
+        "Oracle.oracledevtools": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.sql}"
+            }
+          ]
+        },
+        "REditorSupport.r": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.r}"
+            },
+            {
+              "important": true,
+              "languages": [
+                "r"
+              ]
+            }
+          ]
+        },
+        "Redis.redis-for-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/redis.*,**/redis-server.*,**/redis_*,**/redisinsight.*}"
+            }
+          ]
+        },
+        "Shopify.ruby-lsp": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.rb,**/*.erb,**/*.reek,**/.fasterer.yml,**/ruby-lint.yml,**/.rubocop.yml}"
+            }
+          ]
+        },
+        "SonarSource.sonarlint-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/sonar-project.properties,**/sonarcloud.properties,**/sonarlint.*}"
+            }
+          ]
+        },
+        "betterthantomorrow.calva": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.clj,**/*.cljs}"
+            }
+          ]
+        },
+        "bmewburn.vscode-intelephense-client": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.php,**/php.ini}"
+            }
+          ]
+        },
+        "cake-build.cake-vscode": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/build.cake}"
+            }
+          ]
+        },
+        "christian-kohler.npm-intellisense": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/package.json}"
+            }
+          ]
+        },
+        "circleci.circleci": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.circleci/config.yml}"
+            }
+          ]
+        },
+        "dbaeumer.vscode-eslint": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.js,**/*.jsx,**/*.es6,**/.eslintrc.*,**/.eslintrc,**/.babelrc,**/jsconfig.json}"
+            }
+          ]
+        },
+        "donjayamanne.githistory": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.gitignore,**/.git}"
+            }
+          ]
+        },
+        "eamodio.gitlens": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.gitignore,**/.git}"
+            }
+          ]
+        },
+        "firefox-devtools.vscode-firefox-debug": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.ts,**/*.tsx,**/*.js,**/*.jsx,**/*.es6,**/.babelrc}"
+            }
+          ]
+        },
+        "golang.Go": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "**/*.go"
+            },
+            {
+              "important": true,
+              "languages": [
+                "go"
+              ]
+            }
+          ]
+        },
+        "k--kato.intellij-idea-keybindings": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.idea}"
+            }
+          ]
+        },
+        "mechatroner.rainbow-csv": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "**/*.csv"
+            }
+          ]
+        },
+        "microsoft-aspire.aspire-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/apphost.cs,**/apphost.js,**/apphost.ts,**/apphost.py,**/AppHost.java,**/aspire.config.json,**/.aspire/settings.json}"
+            }
+          ]
+        },
+        "ms-azure-devops.azure-pipelines": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/azure-pipelines.yaml}"
+            }
+          ]
+        },
+        "ms-azuretools.vscode-azureterraform": {
+          "onFileOpen": [
+            {
+              "pathGlob": "**/*.tf"
+            }
+          ]
+        },
+        "ms-azuretools.vscode-bicep": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.bicep}",
+              "whenNotInstalled": [
+                "ms-azuretools.rad-vscode-bicep"
+              ]
+            }
+          ]
+        },
+        "ms-azuretools.vscode-containers": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/dockerfile,**/Dockerfile,**/docker-compose.yml,**/docker-compose.*.yml}",
+              "whenNotInstalled": [
+                "ms-azuretools.vscode-docker"
+              ]
+            },
+            {
+              "important": true,
+              "languages": [
+                "dockerfile"
+              ],
+              "whenNotInstalled": [
+                "ms-azuretools.vscode-docker"
+              ]
+            },
+            {
+              "pathGlob": "{**/*.cs,**/project.json,**/global.json,**/*.csproj,**/*.cshtml,**/*.sln,**/appsettings.json,**/*.py,**/*.ipynb,**/*.js,**/*.ts,**/package.json}",
+              "whenNotInstalled": [
+                "ms-azuretools.vscode-docker"
+              ]
+            }
+          ]
+        },
+        "ms-dotnettools.csdevkit": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.cs,**/global.json,**/*.csproj,**/*.cshtml,**/*.sln}"
+            },
+            {
+              "important": true,
+              "languages": [
+                "csharp"
+              ]
+            },
+            {
+              "pathGlob": "{**/project.json,**/appsettings.json}"
+            }
+          ]
+        },
+        "ms-edgedevtools.vscode-edge-devtools": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.ts,**/*.tsx,**/*.js,**/*.css,**/*.html}"
+            }
+          ]
+        },
+        "ms-kubernetes-tools.vscode-kubernetes-tools": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/Chart.yaml}"
+            }
+          ]
+        },
+        "ms-mssql.mssql": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.sql}"
+            }
+          ]
+        },
+        "ms-playwright.playwright": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*playwright*.config.ts,**/*playwright*.config.js,**/*playwright*.config.mjs}"
+            }
+          ]
+        },
+        "ms-python.python": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.py}"
+            },
+            {
+              "important": true,
+              "languages": [
+                "python"
+              ]
+            },
+            {
+              "pathGlob": "{**/*.ipynb}"
+            }
+          ]
+        },
+        "ms-toolsai.datawrangler": {
+          "onFileOpen": [
+            {
+              "contentPattern": "import\\s*pandas|from\\s*pandas",
+              "pathGlob": "{**/*.ipynb}",
+              "whenInstalled": [
+                "ms-toolsai.jupyter"
+              ]
+            }
+          ]
+        },
+        "ms-toolsai.jupyter": {
+          "onFileOpen": [
+            {
+              "contentPattern": "^#\\s*%%$",
+              "important": true,
+              "pathGlob": "{**/*.py}",
+              "whenInstalled": [
+                "ms-python.python"
+              ]
+            },
+            {
+              "pathGlob": "{**/*.ipynb}"
+            }
+          ]
+        },
+        "ms-toolsai.prompty": {
+          "onFileOpen": [
+            {
+              "important": false,
+              "pathGlob": "{**/*.prompty}"
+            }
+          ]
+        },
+        "ms-vscode-remote.remote-containers": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/devcontainer.json}"
+            }
+          ]
+        },
+        "ms-vscode.PowerShell": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.ps1,**/*.psd1,**/*.psm1}"
+            },
+            {
+              "important": true,
+              "languages": [
+                "powershell"
+              ]
+            },
+            {
+              "pathGlob": "{**/*.ps.config,**/*.ps1.config}"
+            }
+          ]
+        },
+        "ms-vscode.cmake-tools": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/CMakeLists.txt}"
+            }
+          ]
+        },
+        "ms-vscode.cpptools-extension-pack": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.c,**/*.cpp,**/*.cc,**/.cxx,**/*.hh,**/*.hpp,**/*.hxx,**/*.h}",
+              "whenNotInstalled": [
+                "llvm-vs-code-extensions.vscode-clangd"
+              ]
+            },
+            {
+              "important": true,
+              "languages": [
+                "c",
+                "cpp"
+              ],
+              "whenNotInstalled": [
+                "llvm-vs-code-extensions.vscode-clangd"
+              ]
+            }
+          ]
+        },
+        "ms-vscode.makefile-tools": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/makefile,**/Makefile}"
+            },
+            {
+              "important": true,
+              "languages": [
+                "makefile"
+              ]
+            }
+          ]
+        },
+        "ms-vscode.sublime-keybindings": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.sublime-project,**/.sublime-workspace}"
+            }
+          ]
+        },
+        "ms-vscode.vscode-chat-customizations-evaluations": {
+          "onFileOpen": [
+            {
+              "important": false,
+              "pathGlob": "{**/*prompt.md, **/*skill.md, **/*instructions.md, **/*agent.md}"
+            },
+            {
+              "important": false,
+              "languages": [
+                "prompt",
+                "chatagent",
+                "skill",
+                "instructions"
+              ]
+            }
+          ]
+        },
+        "ms-vscode.vscode-github-issue-notebooks": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.github-issues}"
+            }
+          ]
+        },
+        "msazurermtools.azurerm-vscode-tools": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/azuredeploy.json}"
+            }
+          ]
+        },
+        "mtxr.sqltools": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.sql}"
+            }
+          ]
+        },
+        "quantum.qsharp-lang-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.qs,**/*.qsc,**/*.qasm}"
+            }
+          ]
+        },
+        "rust-lang.rust-analyzer": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.rs,**/*.rslib}"
+            }
+          ]
+        },
+        "stylelint.vscode-stylelint": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/.stylelintrc,**/stylelint.config.js}"
+            }
+          ]
+        },
+        "svelte.svelte-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.svelte}"
+            }
+          ]
+        },
+        "swiftlang.swift-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.swift,**/*.swiftinterface}"
+            }
+          ]
+        },
+        "tomoki1207.pdf": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "**/*.pdf"
+            }
+          ]
+        },
+        "typespec.typespec-vscode": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.tsp,**/tspconfig.yaml}"
+            }
+          ]
+        },
+        "usqlextpublisher.usql-vscode-ext": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.usql}"
+            }
+          ]
+        },
+        "vmware.vscode-boot-dev-pack": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/application.properties}"
+            }
+          ]
+        },
+        "vsciot-vscode.vscode-arduino": {
+          "onFileOpen": [
+            {
+              "pathGlob": "**/*.ino"
+            }
+          ]
+        },
+        "vscjava.vscode-gradle": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/gradlew,**/gradlew.bat,**/build.gradle,**/build.gradle.kts,**/settings.gradle,**/settings.gradle.kts}"
+            }
+          ]
+        },
+        "vscjava.vscode-java-pack": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.java}",
+              "whenNotInstalled": [
+                "ASF.apache-netbeans-java",
+                "Oracle.oracle-java"
+              ]
+            },
+            {
+              "important": true,
+              "languages": [
+                "java"
+              ],
+              "whenNotInstalled": [
+                "ASF.apache-netbeans-java",
+                "Oracle.oracle-java"
+              ]
+            }
+          ]
+        },
+        "vscjava.vscode-maven": {
+          "onFileOpen": [
+            {
+              "pathGlob": "**/pom.xml"
+            }
+          ]
+        },
+        "vue.volar": {
+          "onFileOpen": [
+            {
+              "important": true,
+              "pathGlob": "{**/*.vue}"
+            },
+            {
+              "important": true,
+              "languages": [
+                "vue"
+              ]
+            }
+          ]
+        },
+        "xdebug.php-debug": {
+          "onFileOpen": [
+            {
+              "pathGlob": "{**/*.php,**/php.ini}"
+            }
+          ]
+        }
+      },
+      "extensionSyncedKeys": {
+        "ritwickdey.liveserver": [
+          "liveServer.setup.version"
+        ]
+      },
+      "extensionVirtualWorkspacesSupport": {
+        "Angular.ng-template": {
+          "default": false
+        },
+        "Dart-Code.flutter": {
+          "default": false
+        },
+        "DotJoshJohnson.xml": {
+          "default": false
+        },
+        "EditorConfig.EditorConfig": {
+          "default": false
+        },
+        "HookyQR.beautify": {
+          "default": false
+        },
+        "VisualStudioExptTeam.vscodeintellicode": {
+          "default": false
+        },
+        "Zignd.html-css-class-completion": {
+          "default": false
+        },
+        "austin.code-gnu-global": {
+          "default": false
+        },
+        "bmewburn.vscode-intelephense-client": {
+          "default": false
+        },
+        "christian-kohler.npm-intellisense": {
+          "default": false
+        },
+        "christian-kohler.path-intellisense": {
+          "default": false
+        },
+        "dbaeumer.jshint": {
+          "default": false
+        },
+        "donjayamanne.githistory": {
+          "default": false
+        },
+        "donjayamanne.python-extension-pack": {
+          "default": false
+        },
+        "eg2.tslint": {
+          "default": false
+        },
+        "eg2.vscode-npm-script": {
+          "default": false
+        },
+        "esbenp.prettier-vscode": {
+          "default": false
+        },
+        "formulahendry.code-runner": {
+          "default": false
+        },
+        "gruntfuggly.todo-tree": {
+          "default": false
+        },
+        "ikappas.phpcs": {
+          "default": false
+        },
+        "jchannon.csharpextensions": {
+          "default": false
+        },
+        "johnpapa.Angular2": {
+          "default": false
+        },
+        "mikestead.dotenv": {
+          "default": false
+        },
+        "mitaki28.vscode-clang": {
+          "default": false
+        },
+        "ms-mssql.mssql": {
+          "default": false
+        },
+        "ms-vscode.sublime-keybindings": {
+          "default": false
+        },
+        "ms-vscode.vscode-typescript-tslint-plugin": {
+          "default": false
+        },
+        "msjsdiag.debugger-for-chrome": {
+          "default": false
+        },
+        "octref.vetur": {
+          "default": false
+        },
+        "platformio.platformio-ide": {
+          "default": false
+        },
+        "pranaygp.vscode-css-peek": {
+          "default": false
+        },
+        "rebornix.Ruby": {
+          "default": false
+        },
+        "redhat.java": {
+          "default": false
+        },
+        "ritwickdey.LiveServer": {
+          "default": false
+        },
+        "shd101wyy.markdown-preview-enhanced": {
+          "default": false
+        },
+        "steoates.autoimport": {
+          "default": false
+        },
+        "streetsidesoftware.code-spell-checker": {
+          "default": false
+        },
+        "techer.open-in-browser": {
+          "default": false
+        },
+        "tht13.python": {
+          "default": false
+        },
+        "xdebug.php-debug": {
+          "default": false
+        },
+        "xdebug.php-pack": {
+          "default": false
+        },
+        "yzhang.markdown-all-in-one": {
+          "default": false
+        }
+      },
+      "extensionsEnabledWithApiProposalVersion": [
+        "GitHub.copilot-chat",
+        "ms-vscode.vscode-commander",
+        "ms-vscode.vscode-copilot-vision",
+        "GitHub.vscode-pull-request-github"
+      ],
+      "extensionsForceVersionByQuality": [
+        "github.copilot-chat",
+        "github.copilot"
+      ],
+      "extensionsGallery": {
+        "accessSKUs": [
+          "copilot_enterprise_seat",
+          "copilot_enterprise_seat_quota",
+          "copilot_enterprise_seat_multi_quota",
+          "copilot_enterprise_seat_assignment",
+          "copilot_enterprise_seat_assignment_quota",
+          "copilot_enterprise_seat_assignment_multi_quota",
+          "copilot_enterprise_trial_seat",
+          "copilot_enterprise_trial_seat_quota",
+          "copilot_for_business_seat",
+          "copilot_for_business_seat_quota",
+          "copilot_for_business_seat_multi_quota",
+          "copilot_for_business_seat_assignment",
+          "copilot_for_business_seat_assignment_quota",
+          "copilot_for_business_seat_assignment_multi_quota",
+          "copilot_for_business_trial_seat",
+          "copilot_for_business_trial_seat_quota"
+        ],
+        "accessScopes": [
+          "openid",
+          "profile",
+          "email",
+          "offline_access"
+        ],
+        "controlUrl": "https://main.vscode-cdn.net/extensions/marketplace.json",
+        "extensionUrlTemplate": "https://www.vscode-unpkg.net/_gallery/{publisher}/{name}/latest",
+        "itemUrl": "https://marketplace.visualstudio.com/items",
+        "mcpUrl": "https://main.vscode-cdn.net/mcp/servers.json",
+        "nlsBaseUrl": "https://www.vscode-unpkg.net/_lp/",
+        "publisherUrl": "https://marketplace.visualstudio.com/publishers",
+        "resourceUrlTemplate": "https://{publisher}.vscode-unpkg.net/{publisher}/{name}/{version}/{path}",
+        "serviceUrl": "https://marketplace.visualstudio.com/_apis/public/gallery"
+      },
+      "inheritAuthAccountPreference": {
+        "github.copilot": [
+          "github.copilot-chat"
+        ]
+      },
+      "introductoryVideosUrl": "https://go.microsoft.com/fwlink/?linkid=832146",
+      "keyboardShortcutsUrlLinux": "https://go.microsoft.com/fwlink/?linkid=832144",
+      "keyboardShortcutsUrlMac": "https://go.microsoft.com/fwlink/?linkid=832143",
+      "keyboardShortcutsUrlWin": "https://go.microsoft.com/fwlink/?linkid=832145",
+      "keymapExtensionTips": [
+        "vscodevim.vim",
+        "ms-vscode.sublime-keybindings",
+        "ms-vscode.atom-keybindings",
+        "ms-vscode.brackets-keybindings",
+        "ms-vscode.vs-keybindings",
+        "ms-vscode.notepadplusplus-keybindings",
+        "k--kato.intellij-idea-keybindings",
+        "lfs.vscode-emacs-friendly",
+        "alphabotsec.vscode-eclipse-keybindings",
+        "alefragnani.delphi-keybindings"
+      ],
+      "languageExtensionTips": [
+        "ms-python.python",
+        "ms-vscode.cpptools-extension-pack",
+        "ms-dotnettools.csdevkit",
+        "ms-toolsai.jupyter",
+        "vscjava.vscode-java-pack",
+        "ecmel.vscode-html-css",
+        "vue.volar",
+        "bmewburn.vscode-intelephense-client",
+        "dsznajder.es7-react-js-snippets",
+        "golang.go",
+        "ms-vscode.powershell",
+        "dart-code.dart-code",
+        "rust-lang.rust-analyzer",
+        "Shopify.ruby-lsp",
+        "GitHub.copilot"
+      ],
+      "licenseFileName": "LICENSE.rtf",
+      "licenseName": "Multiple, see https://code.visualstudio.com/license",
+      "licenseUrl": "https://go.microsoft.com/fwlink/?LinkID=533485",
+      "linkProtectionTrustedDomains": [
+        "https://*.visualstudio.com",
+        "https://*.microsoft.com",
+        "https://aka.ms",
+        "https://*.gallerycdn.vsassets.io",
+        "https://*.github.com",
+        "https://login.microsoftonline.com",
+        "https://*.vscode.dev",
+        "https://*.github.dev",
+        "https://gh.io",
+        "https://portal.azure.com",
+        "https://raw.githubusercontent.com",
+        "https://private-user-images.githubusercontent.com",
+        "https://avatars.githubusercontent.com",
+        "https://auth.openai.com",
+        "https://logic-apis-centralus.consent.azure-apim.net"
+      ],
+      "linuxDesktopName": "com.microsoft.VSCode",
+      "linuxIconName": "vscode",
+      "mcpGallery": {
+        "itemWebUrl": "https://github.com/mcp/{name}",
+        "privacyPolicyUrl": "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement",
+        "publisherUrl": "https://github.com/{name}",
+        "reportUrl": "https://docs.github.com/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam",
+        "serviceUrl": "https://api.mcp.github.com",
+        "supportUrl": "https://support.github.com",
+        "termsOfServiceUrl": "https://docs.github.com/site-policy/github-terms/github-terms-of-service"
+      },
+      "msftInternalDomains": [
+        "redmond.corp.microsoft.com",
+        "northamerica.corp.microsoft.com",
+        "fareast.corp.microsoft.com",
+        "ntdev.corp.microsoft.com",
+        "wingroup.corp.microsoft.com",
+        "southpacific.corp.microsoft.com",
+        "wingroup.windeploy.ntdev.microsoft.com",
+        "ddnet.microsoft.com",
+        "europe.corp.microsoft.com"
+      ],
+      "nameLong": "Visual Studio Code",
+      "nameShort": "Code",
+      "newsletterSignupUrl": "https://www.research.net/r/vsc-newsletter",
+      "nlsCoreBaseUrl": "https://www.vscode-unpkg.net/nls/",
+      "nlsMetadataHash": "a7fcf374f42155c6c4da7ff8832938aa35b7c6008c21d2f83526458f1b2d78cc",
+      "nodejsArtifactFeed": "vscode-node",
+      "onboardingKeymaps": [
+        {
+          "description": "Default keyboard mapping",
+          "id": "vscode",
+          "label": "VS Code"
+        },
+        {
+          "description": "Keyboard mapping from Sublime Text",
+          "extensionId": "ms-vscode.sublime-keybindings",
+          "id": "sublime",
+          "label": "Sublime Text"
+        },
+        {
+          "description": "Keyboard mapping from IntelliJ IDEA",
+          "extensionId": "k--kato.intellij-idea-keybindings",
+          "id": "intellij",
+          "label": "IntelliJ / JetBrains"
+        },
+        {
+          "description": "Vim modal editing",
+          "extensionId": "vscodevim.vim",
+          "id": "vim",
+          "label": "Vim"
+        },
+        {
+          "description": "Keyboard mapping from Eclipse",
+          "extensionId": "alphabotsec.vscode-eclipse-keybindings",
+          "id": "eclipse",
+          "label": "Eclipse"
+        },
+        {
+          "description": "Keyboard mapping from Notepad++",
+          "extensionId": "ms-vscode.notepadplusplus-keybindings",
+          "id": "notepadpp",
+          "label": "Notepad++"
+        }
+      ],
+      "onboardingThemes": [
+        {
+          "id": "dark-2026",
+          "label": "Dark 2026",
+          "themeId": "Dark 2026",
+          "type": "dark"
+        },
+        {
+          "id": "hc-dark",
+          "label": "Dark High Contrast",
+          "themeId": "Default High Contrast",
+          "type": "hcDark"
+        },
+        {
+          "id": "solarized-dark",
+          "label": "Solarized Dark",
+          "themeId": "Solarized Dark",
+          "type": "dark"
+        },
+        {
+          "id": "light-2026",
+          "label": "Light 2026",
+          "themeId": "Light 2026",
+          "type": "light"
+        },
+        {
+          "id": "hc-light",
+          "label": "Light High Contrast",
+          "themeId": "Default High Contrast Light",
+          "type": "hcLight"
+        },
+        {
+          "id": "solarized-light",
+          "label": "Solarized Light",
+          "themeId": "Solarized Light",
+          "type": "light"
+        }
+      ],
+      "privacyStatementUrl": "https://go.microsoft.com/fwlink/?LinkId=521839",
+      "profileTemplatesUrl": "https://main.vscode-cdn.net/core/profile-templates.json",
+      "quality": "stable",
+      "releaseNotesUrl": "https://go.microsoft.com/fwlink/?LinkID=533483#vscode",
+      "remoteDefaultExtensionsIfInstalledLocally": [
+        "GitHub.copilot",
+        "GitHub.copilot-chat",
+        "GitHub.vscode-pull-request-github"
+      ],
+      "remoteExtensionTips": {
+        "amlext": {
+          "extensionId": "ms-toolsai.vscode-ai-remote",
+          "friendlyName": "Azure Machine Learning"
+        },
+        "attached-container": {
+          "extensionId": "ms-vscode-remote.remote-containers",
+          "friendlyName": "Dev Containers"
+        },
+        "codespaces": {
+          "extensionId": "github.codespaces",
+          "friendlyName": "GitHub Codespaces",
+          "startEntry": {
+            "helpLink": "https://aka.ms/vscode-remote-codespaces",
+            "priority": 4,
+            "startCommand": "github.codespaces.connect",
+            "startConnectLabel": "GitHub Codespace "
+          }
+        },
+        "dev-container": {
+          "extensionId": "ms-vscode-remote.remote-containers",
+          "friendlyName": "Dev Containers",
+          "startEntry": {
+            "helpLink": "https://aka.ms/vscode-remote/containers",
+            "priority": 2,
+            "startCommand": "remote-containers.reopenInContainer",
+            "startConnectLabel": "Dev Container"
+          },
+          "supportedPlatforms": [
+            "Windows",
+            "Linux",
+            "Mac"
+          ]
+        },
+        "ssh-remote": {
+          "extensionId": "ms-vscode-remote.remote-ssh",
+          "friendlyName": "Remote - SSH",
+          "startEntry": {
+            "helpLink": "https://aka.ms/vscode-remote/ssh",
+            "priority": 1,
+            "startCommand": "opensshremotes.openEmptyWindowInCurrentWindow",
+            "startConnectLabel": "SSH "
+          },
+          "supportedPlatforms": [
+            "Windows",
+            "Linux",
+            "Mac"
+          ]
+        },
+        "tunnel": {
+          "extensionId": "ms-vscode.remote-server",
+          "friendlyName": "Remote - Tunnels",
+          "startEntry": {
+            "helpLink": "https://aka.ms/remote-tunnels-doc",
+            "priority": 0,
+            "startCommand": "remote-tunnels.connectCurrentWindowToTunnel",
+            "startConnectLabel": "Tunnel"
+          }
+        },
+        "wsl": {
+          "extensionId": "ms-vscode-remote.remote-wsl",
+          "friendlyName": "WSL",
+          "startEntry": {
+            "helpLink": "https://aka.ms/vscode-remote/wsl",
+            "priority": 3,
+            "startCommand": "remote-wsl.connect",
+            "startConnectLabel": "WSL"
+          },
+          "supportedPlatforms": [
+            "Windows",
+            "Web"
+          ]
+        }
+      },
+      "reportIssueUrl": "https://github.com/Microsoft/vscode/issues/new",
+      "reportMarketplaceIssueUrl": "https://github.com/microsoft/vsmarketplace/issues/new",
+      "requestFeatureUrl": "https://aka.ms/vscode-feature-requests",
+      "serverApplicationName": "code-server",
+      "serverDataFolderName": ".vscode-server",
+      "serverDocumentationUrl": "https://aka.ms/vscode-server-doc",
+      "serverGreeting": [],
+      "serverLicense": [
+        "*",
+        "* Visual Studio Code Server",
+        "*",
+        "* By using the software, you agree to",
+        "* the Visual Studio Code Server License Terms (https://aka.ms/vscode-server-license) and",
+        "* the Microsoft Privacy Statement (https://privacy.microsoft.com/en-US/privacystatement).",
+        "*"
+      ],
+      "serverLicensePrompt": "Do you accept the terms in the License Agreement (Y/n)?",
+      "serverLicenseUrl": "https://aka.ms/vscode-server-license",
+      "sessionsWindowAllowedExtensions": [
+        "pkief.material-icon-theme",
+        "zhuangtongfa.material-theme",
+        "vscode-icons-team.vscode-icons",
+        "oderwat.indent-rainbow",
+        "formulahendry.auto-close-tag",
+        "pranaygp.vscode-css-peek",
+        "codezombiech.gitignore",
+        "usernamehw.errorlens",
+        "wayou.vscode-todo-highlight",
+        "bierner.markdown-mermaid",
+        "kisstkondoros.vscode-gutter-preview",
+        "tomoki1207.pdf",
+        "vscodevim.vim",
+        "ecmel.vscode-html-css",
+        "bradlc.vscode-tailwindcss",
+        "xabikos.JavaScriptSnippets",
+        "dsznajder.es7-react-js-snippets",
+        "formulahendry.auto-rename-tag",
+        "naumovs.color-highlight",
+        "streetsidesoftware.code-spell-checker",
+        "Vue.volar",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "redhat.vscode-xml",
+        "redhat.java",
+        "ms-vscode.kusto-client",
+        "ms-vscode.vscode-chat-customizations-evaluations",
+        "ms-vscode.vscode-team-tools"
+      ],
+      "settingsSearchUrl": "https://bingsettingssearch.trafficmanager.net/api/Search",
+      "sharedDataFolderName": ".vscode-shared",
+      "showTelemetryOptOut": true,
+      "surveys": [
+        {
+          "editCount": 10,
+          "languageId": "cpp",
+          "surveyId": "cpp.1",
+          "surveyUrl": "https://aka.ms/vcvscodesurvey",
+          "userProbability": 0.15
+        },
+        {
+          "editCount": 10,
+          "languageId": "java",
+          "surveyId": "java.2",
+          "surveyUrl": "https://www.research.net/r/vscodejava",
+          "userProbability": 0.3
+        },
+        {
+          "editCount": 10,
+          "languageId": "javascript",
+          "surveyId": "javascript.1",
+          "surveyUrl": "https://www.research.net/r/vscode-js",
+          "userProbability": 0.05
+        },
+        {
+          "editCount": 10,
+          "languageId": "typescript",
+          "surveyId": "typescript.1",
+          "surveyUrl": "https://www.research.net/r/vscode-ts",
+          "userProbability": 0.05
+        },
+        {
+          "editCount": 10,
+          "languageId": "csharp",
+          "surveyId": "csharp.1",
+          "surveyUrl": "https://www.research.net/r/8KGJ9V8",
+          "userProbability": 0.1
+        }
+      ],
+      "tasConfig": {
+        "assignmentContextTelemetryPropertyName": "abexp.assignmentcontext",
+        "endpoint": "https://default.exp-tas.com/vscode/ab",
+        "telemetryEventName": "query-expfeature"
+      },
+      "tipsAndTricksUrl": "https://go.microsoft.com/fwlink/?linkid=852118",
+      "trustedExtensionAuthAccess": {
+        "__GitHub.copilot-chat": [
+          "ms-azuretools.vscode-azure-github-copilot",
+          "github.vscode-pull-request-github"
+        ],
+        "github": [
+          "vscode.github",
+          "github.remotehub",
+          "ms-vscode.remote-server",
+          "github.vscode-pull-request-github",
+          "github.codespaces",
+          "github.copilot",
+          "github.copilot-chat",
+          "ms-vsliveshare.vsliveshare",
+          "ms-azuretools.vscode-azure-github-copilot"
+        ],
+        "github-enterprise": [
+          "vscode.github",
+          "github.remotehub",
+          "ms-vscode.remote-server",
+          "github.vscode-pull-request-github",
+          "github.codespaces",
+          "github.copilot",
+          "github.copilot-chat",
+          "ms-vsliveshare.vsliveshare",
+          "ms-azuretools.vscode-azure-github-copilot"
+        ],
+        "microsoft": [
+          "github.copilot-chat",
+          "ms-vscode.azure-repos",
+          "ms-vscode.remote-server",
+          "ms-vsliveshare.vsliveshare",
+          "ms-azuretools.vscode-azure-github-copilot",
+          "ms-azuretools.vscode-azureresourcegroups",
+          "ms-azuretools.vscode-dev-azurecloudshell",
+          "ms-edu.vscode-learning",
+          "ms-toolsai.vscode-ai",
+          "ms-toolsai.vscode-ai-remote"
+        ],
+        "microsoft-sovereign-cloud": [
+          "ms-vscode.azure-repos",
+          "ms-vscode.remote-server",
+          "ms-vsliveshare.vsliveshare",
+          "ms-azuretools.vscode-azure-github-copilot",
+          "ms-azuretools.vscode-azureresourcegroups",
+          "ms-azuretools.vscode-dev-azurecloudshell",
+          "ms-edu.vscode-learning",
+          "ms-toolsai.vscode-ai",
+          "ms-toolsai.vscode-ai-remote"
+        ]
+      },
+      "trustedExtensionProtocolHandlers": [
+        "vscode.git",
+        "vscode.github-authentication",
+        "vscode.microsoft-authentication",
+        "github.vscode-pull-request-github"
+      ],
+      "trustedExtensionPublishers": [
+        "microsoft",
+        "github",
+        "openai"
+      ],
+      "tunnelApplicationConfig": {
+        "authenticationProviders": {
+          "github": {
+            "scopes": [
+              "user:email",
+              "read:org"
+            ]
+          },
+          "microsoft": {
+            "scopes": [
+              "46da2f7e-b5ef-422a-88d4-2a7f9de6a0b2/.default",
+              "profile",
+              "openid"
+            ]
+          }
+        },
+        "editorWebUrl": "https://vscode.dev",
+        "extension": {
+          "extensionId": "ms-vscode.remote-server",
+          "friendlyName": "Remote - Tunnels"
+        }
+      },
+      "tunnelApplicationName": "code-tunnel",
+      "tunnelServerQualities": {
+        "exploration": {
+          "serverApplicationName": "code-server-exploration"
+        },
+        "insider": {
+          "serverApplicationName": "code-server-insiders"
+        },
+        "stable": {
+          "serverApplicationName": "code-server"
+        }
+      },
+      "updateUrl": "https://update.code.visualstudio.com",
+      "urlProtocol": "vscode",
+      "version": "1.149.0",
+      "virtualWorkspaceExtensionTips": {
+        "vscode-vfs": {
+          "extensionId": "ms-vscode.remote-repositories",
+          "friendlyName": "Remote Repositories",
+          "startEntry": {
+            "helpLink": "https://aka.ms/vscode-remote/remote-repositories",
+            "priority": 5,
+            "startCommand": "remoteHub.continueOn.openRepository",
+            "startConnectLabel": "Remote Repository"
+          }
+        }
+      },
+      "voiceWsUrl": "wss://falcon-caas.mai.microsoft.com/voice-code/api/v1/realtime/voice",
+      "webEndpointUrl": "https://main.vscode-cdn.net",
+      "webEndpointUrlTemplate": "https://{{uuid}}.vscode-cdn.net/{{quality}}/{{commit}}",
+      "webExtensionTips": [
+        "tyriar.luna-paint",
+        "codespaces-contrib.codeswing",
+        "ms-vscode.vscode-github-issue-notebooks",
+        "esbenp.prettier-vscode",
+        "hediet.vscode-drawio"
+      ],
+      "webUrl": "https://vscode.dev",
+      "webviewContentExternalBaseUrlTemplate": "https://{{uuid}}.vscode-cdn.net/{{quality}}/{{commit}}/out/vs/workbench/contrib/webview/browser/pre/",
+      "win32AppUserModelId": "Microsoft.VisualStudioCode",
+      "win32ContextMenu": {
+        "arm64": {
+          "clsid": "F5EA5883-1DA8-4A05-864A-D5DE2D2B2854"
+        },
+        "x64": {
+          "clsid": "1C6DF0C0-192A-4451-BE36-6A59A86A692E"
+        }
+      },
+      "win32DirName": "Microsoft VS Code",
+      "win32MutexName": "vscode",
+      "win32NameVersion": "Microsoft Visual Studio Code",
+      "win32RegValueName": "VSCode",
+      "win32SetupExeBasename": "VSCodeSetup",
+      "win32ShellNameShort": "Code",
+      "win32TunnelMutex": "vscode-tunnel",
+      "win32TunnelServiceMutex": "vscode-tunnelservice",
+      "win32VersionedUpdate": true,
+      "win32arm64AppId": "{{A5270FC5-65AD-483E-AC30-2C276B63D0AC}",
+      "win32arm64UserAppId": "{{D9E514E7-1A56-452D-9337-2990C0DC4310}",
+      "win32x64AppId": "{{EA457B21-F73E-494C-ACAB-524FDE069978}",
+      "win32x64UserAppId": "{{771FD6B0-FA20-440A-A002-3B3BAC16DC50}",
+      "youTubeUrl": "https://aka.ms/vscode-youtube"
+    },
+    "version": "1.149.0"
+  }
+}
