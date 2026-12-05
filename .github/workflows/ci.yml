@@ -184,7 +184,7 @@ jobs:
           TERMUX_TMP="$TERMUX_PREFIX/tmp"
           docker run --rm --platform linux/arm64 \
             --volume "${GITHUB_WORKSPACE}:/workspace:ro" \
-            --volume "${native_addon_work}:${TERMUX_TMP}/vscode-bionic-addon-build" \
+            --volume "${native_addon_work}:${TERMUX_TMP}/work/build" \
             "$TERMUX_IMAGE" \
             bash -lc '
               set -Eeuo pipefail
@@ -195,6 +195,13 @@ jobs:
               SOURCE_DATE_EPOCH="$5"
               export PREFIX="$TERMUX_PREFIX" HOME="$TERMUX_HOME" TMPDIR="$TERMUX_TMP"
               export TERMUX_IMAGE SOURCE_DATE_EPOCH
+              # The native addons have to be built at the absolute path of the
+              # release build. The pinned vsda output hash covers a Rust
+              # artifact that embeds the cargo home and the cargo target
+              # directory, so a different work directory produces different
+              # bytes and the pinned hash no longer matches. The C and C++
+              # addons are path independent and stay byte identical.
+              export ADDON_WORK_DIR="$TERMUX_TMP/work/build"
               bash /workspace/ci/build-termux-native-addons.sh
             ' _ "$TERMUX_PREFIX" "$TERMUX_HOME" "$TERMUX_TMP" "$TERMUX_IMAGE" "$SOURCE_DATE_EPOCH"
       - name: Build once in a clean pinned Termux container
